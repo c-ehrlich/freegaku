@@ -11,6 +11,8 @@ export interface CaptureOptions {
   imageTimeMs?: number;
   imageMaxWidth?: number;
   jpegQuality?: number;
+  /** false skips the screenshot (audio-only capture). */
+  image?: boolean;
 }
 
 export interface CaptureResult {
@@ -66,8 +68,10 @@ export async function captureSpan(
     // Hard cap in case the video stalls: span duration + generous slack.
     const capMs = ((t1 - t0) / (video.playbackRate || 1)) * 1000 + 8000;
     const deadline = performance.now() + capMs;
-    await waitUntilTime(video, imageTime, deadline);
-    imageJpeg = await grabFrame(video, opts).catch(() => null);
+    if (opts.image !== false) {
+      await waitUntilTime(video, imageTime, deadline);
+      imageJpeg = await grabFrame(video, opts).catch(() => null);
+    }
     await waitUntilTime(video, t1, deadline);
   } finally {
     if (recorder.state !== 'inactive') recorder.stop();
@@ -106,7 +110,25 @@ function waitUntilTime(video: HTMLVideoElement, targetSec: number, deadline: num
   });
 }
 
-async function grabFrame(video: HTMLVideoElement, opts: CaptureOptions): Promise<Blob> {
+/** A PNG still at timeMs, seeking (paused) only if the video is not already
+ * showing that frame. No audio replay. */
+export async function captureFrame(
+  video: HTMLVideoElement,
+  timeMs: number,
+  opts: Pick<CaptureOptions, 'imageMaxWidth'> = {},
+): Promise<Blob> {
+  video.pause();
+  if (video.seeking || Math.abs(video.currentTime * 1000 - timeMs) > 20) {
+    await seekTo(video, timeMs / 1000);
+  }
+  return await grabFrame(video, opts, 'image/png');
+}
+
+async function grabFrame(
+  video: HTMLVideoElement,
+  opts: CaptureOptions,
+  type: 'image/jpeg' | 'image/png' = 'image/jpeg',
+): Promise<Blob> {
   const maxWidth = opts.imageMaxWidth ?? 1280;
   const scale = Math.min(1, maxWidth / (video.videoWidth || maxWidth));
   const canvas = document.createElement('canvas');
@@ -118,7 +140,7 @@ async function grabFrame(video: HTMLVideoElement, opts: CaptureOptions): Promise
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('toBlob failed'))),
-      'image/jpeg',
+      type,
       opts.jpegQuality ?? 0.9,
     );
   });

@@ -11,7 +11,8 @@ import type {
 import { blobToBase64 } from '../lib/blob';
 import type { CaptureDraft } from '../lib/capture-editor';
 import { captureTimingForSelection } from '../lib/capture-timing';
-import { captureSpan } from '../lib/capture';
+import { captureFrame, captureSpan } from '../lib/capture';
+import { assertAnkiReachable, storeAudioTag } from '../lib/clipboard-media';
 import { GenerationSession, elementChunkRecorder, loadGenCues, saveGenCues } from '../lib/generate';
 import type { Segment } from '../lib/generate';
 import { webmOpusToMp3 } from '../lib/mp3';
@@ -338,7 +339,40 @@ export default defineContentScript({
           if (previewSession === session) previewSession = null;
           void session.restore().finally(() => overlay.setEnabled(overlayVisible));
         },
+        onCopyAudio: (draft) => copyAudio(request, draft),
+        onCopyImage: (draft) => copyImage(draft),
       });
+    }
+
+    /** Records the chosen range like a card capture and stores it in Anki,
+     * resolving to the [sound:] tag the editor copies. */
+    async function copyAudio(request: SidebarMineRequest, draft: CaptureDraft): Promise<string> {
+      if (!payload?.videoId || !video) throw new Error('No video to record.');
+      if (mining) throw new Error('Already capturing — wait for the current card.');
+      await assertAnkiReachable();
+      mining = true;
+      sidebar.setRowBusy(request.from, request.to, true);
+      try {
+        const { audioWebm } = await captureSpan(video, draft.startMs, draft.endMs, {
+          padStartMs: 0,
+          padEndMs: 0,
+          image: false,
+        });
+        const mp3 = await webmOpusToMp3(audioWebm);
+        return await storeAudioTag(
+          await blobToBase64(mp3),
+          `${payload.videoId}_${Math.floor(draft.startMs / 1000)}`,
+        );
+      } finally {
+        mining = false;
+        sidebar.setRowBusy(request.from, request.to, false);
+      }
+    }
+
+    async function copyImage(draft: CaptureDraft): Promise<Blob> {
+      if (!video) throw new Error('No video to capture.');
+      if (mining) throw new Error('Already capturing — wait for the current card.');
+      return await captureFrame(video, draft.imageMs, { imageMaxWidth: settings.imageMaxWidth });
     }
 
     async function mine(

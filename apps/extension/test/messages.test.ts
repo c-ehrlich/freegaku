@@ -25,6 +25,31 @@ describe('embedded-player request validation', () => {
         options: { padStartMs: 500, padEndMs: 500, imageMaxWidth: 1280, jpegQuality: 0.9 },
       }),
     ).toBe(true);
+    expect(
+      isM2EmbedRequest({
+        type: 'm2-embed-capture',
+        capture: { startMs: 10_000, endMs: 12_000, imageMs: 11_000 },
+        options: { image: false },
+      }),
+    ).toBe(true);
+    expect(isM2EmbedRequest({ type: 'm2-embed-frame', timeMs: 11_000 })).toBe(true);
+    expect(
+      isM2EmbedRequest({ type: 'm2-embed-frame', timeMs: 11_000, options: { imageMaxWidth: 1280 } }),
+    ).toBe(true);
+  });
+
+  it.each([
+    { type: 'm2-embed-frame' },
+    { type: 'm2-embed-frame', timeMs: -1 },
+    { type: 'm2-embed-frame', timeMs: '11000' },
+    { type: 'm2-embed-frame', timeMs: 11_000, options: { imageMaxWidth: 10 } },
+    {
+      type: 'm2-embed-capture',
+      capture: { startMs: 10_000, endMs: 12_000, imageMs: 11_000 },
+      options: { image: 'no' },
+    },
+  ])('rejects malformed frame/capture request %#', (request) => {
+    expect(isM2EmbedRequest(request)).toBe(false);
   });
 
   it.each([

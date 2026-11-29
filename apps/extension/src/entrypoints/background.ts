@@ -3,6 +3,7 @@ import {
   ankiAvailable,
   checkLastMiningNote,
   createBasicNote,
+  storeAudioFile,
   TargetWordMismatchError,
   updateLastMiningNote,
 } from '../lib/anki';
@@ -20,6 +21,8 @@ import {
   type M2EmbedCaptureRequest,
   type M2EmbedCaptureResponse,
   type M2EmbedResponse,
+  type M2StoreAudioRequest,
+  type M2StoreAudioResponse,
   type MineRequestMessage,
   type MineResponse,
   type TargetCheckResponse,
@@ -41,6 +44,7 @@ type BgMessage =
   | M24989RuntimeMineRequest
   | M2TargetCheckRequest
   | M2YouglishEmbedRequest
+  | M2StoreAudioRequest
   | { type: 'm2-anki-check' }
   | { type: 'm2-open-settings' }
   | { type: 'm2-record-start' }
@@ -84,6 +88,12 @@ export default defineBackground(() => {
             return undefined;
           }
           return respond(handleTargetCheck(msg));
+        case 'm2-store-audio':
+          if (!isAllowedSender(sender)) {
+            sendResponse({ ok: false, error: 'Storing media not allowed from this page.' });
+            return undefined;
+          }
+          return respond(handleStoreAudio(msg));
         case 'm2-open-settings':
           void browser.runtime.openOptionsPage();
           return undefined;
@@ -437,6 +447,18 @@ async function handleAnkiCheck(): Promise<MineResponse> {
       `Can't reach Anki at ${settings.ankiUrl}. ` +
       'Open Anki (with the AnkiConnect add-on, code 2055492159) and try again.',
   };
+}
+
+async function handleStoreAudio(msg: M2StoreAudioRequest): Promise<M2StoreAudioResponse> {
+  if (typeof msg.audioBase64 !== 'string' || typeof msg.filenameHint !== 'string') {
+    return { ok: false, error: 'Invalid audio.' };
+  }
+  const settings = await getSettings();
+  const filename = await storeAudioFile(
+    { base64: msg.audioBase64, filenameHint: msg.filenameHint },
+    settings.ankiUrl,
+  );
+  return { ok: true, filename };
 }
 
 async function handleMine(msg: MineRequestMessage): Promise<MineResponse> {

@@ -287,7 +287,16 @@ export interface M2EmbedCaptureRequest {
     padEndMs?: number;
     imageMaxWidth?: number;
     jpegQuality?: number;
+    /** false skips the screenshot (audio-only capture). */
+    image?: boolean;
   };
+}
+
+/** A still frame only, without replaying audio (the editor's copy button). */
+export interface M2EmbedFrameRequest {
+  type: 'm2-embed-frame';
+  timeMs: number;
+  options?: { imageMaxWidth?: number };
 }
 
 export interface M2EmbedStateRequest {
@@ -308,6 +317,7 @@ export interface M2EmbedTranscriptRequest {
 
 export type M2EmbedRequest =
   | M2EmbedCaptureRequest
+  | M2EmbedFrameRequest
   | M2EmbedStateRequest
   | M2EmbedControlRequest
   | M2EmbedTranscriptRequest;
@@ -334,8 +344,24 @@ export type M2EmbedCaptureResponse =
   | { ok: true; audioBase64: string; imageBase64: string | null; videoId: string | null }
   | { ok: false; error: string };
 
+export type M2EmbedFrameResponse =
+  | { ok: true; pngBase64: string; videoId: string | null }
+  | { ok: false; error: string };
+
 export type M2EmbedStateResponse =
   | { ok: true; state: M2EmbedState }
+  | { ok: false; error: string };
+
+/** Saves an mp3 into Anki's media folder; the editor copies its [sound:] tag. */
+export interface M2StoreAudioRequest {
+  type: 'm2-store-audio';
+  /** base64 MP3 (no data: prefix) */
+  audioBase64: string;
+  filenameHint: string;
+}
+
+export type M2StoreAudioResponse =
+  | { ok: true; filename: string }
   | { ok: false; error: string };
 
 export type M2EmbedControlResponse = M2EmbedStateResponse;
@@ -350,6 +376,7 @@ export type M2EmbedTranscriptResponse =
 
 export type M2EmbedResponse =
   | M2EmbedCaptureResponse
+  | M2EmbedFrameResponse
   | M2EmbedStateResponse
   | M2EmbedControlResponse
   | M2EmbedTranscriptResponse;
@@ -498,6 +525,15 @@ export function isM2EmbedRequest(value: unknown): value is M2EmbedRequest {
       value.ms <= 86_400_000
     );
   }
+  if (value.type === 'm2-embed-frame') {
+    if (typeof value.timeMs !== 'number' || !isOptionalNumberInRange(value.timeMs, 0, 86_400_000)) {
+      return false;
+    }
+    if (value.options === undefined) return true;
+    return (
+      isRecord(value.options) && isOptionalNumberInRange(value.options.imageMaxWidth, 64, 4096)
+    );
+  }
   if (value.type !== 'm2-embed-capture' || !isCaptureWindow(value.capture)) return false;
   if (value.options === undefined) return true;
   if (!isRecord(value.options)) return false;
@@ -505,7 +541,8 @@ export function isM2EmbedRequest(value: unknown): value is M2EmbedRequest {
     isOptionalNumberInRange(value.options.padStartMs, 0, 10_000) &&
     isOptionalNumberInRange(value.options.padEndMs, 0, 10_000) &&
     isOptionalNumberInRange(value.options.imageMaxWidth, 64, 4096) &&
-    isOptionalNumberInRange(value.options.jpegQuality, 0.1, 1)
+    isOptionalNumberInRange(value.options.jpegQuality, 0.1, 1) &&
+    (value.options.image === undefined || typeof value.options.image === 'boolean')
   );
 }
 
