@@ -1,3 +1,4 @@
+import { showToast } from './toast';
 import { icon, setButtonContent } from './ui/icons';
 
 export interface CaptureDraft {
@@ -16,10 +17,22 @@ export interface CaptureEditorOptions extends CaptureDraft {
   /** Return false to keep the editor open (for example, a cancelled prompt). */
   onConfirm: (draft: CaptureDraft) => Promise<boolean>;
   onCancel: () => void;
+  /** Resolves to the text to copy (an Anki [sound:] tag). Omit to hide the button. */
+  onCopyAudio?: (draft: CaptureDraft) => Promise<string>;
+  /** Resolves to a PNG of the chosen frame. Omit to hide the button. */
+  onCopyImage?: (draft: CaptureDraft) => Promise<Blob>;
 }
+
+type CopyKind = 'audio' | 'image';
+
+const COPY_BUTTON = {
+  audio: { icon: 'volume', title: 'Copy audio (as an Anki [sound:] tag)' },
+  image: { icon: 'image', title: 'Copy screenshot' },
+} as const;
 
 const MIN_AUDIO_MS = 250;
 const FRAME_DEBOUNCE_MS = 250;
+const COPIED_FLASH_MS = 1500;
 
 const CSS = `
 #m2-sidebar .m2-capture-editor {
@@ -242,6 +255,15 @@ const CSS = `
   gap: 4px;
   margin-top: 12px;
 }
+#m2-sidebar .m2-editor-copy {
+  display: flex;
+  gap: 2px;
+  margin-right: auto;
+}
+#m2-sidebar .m2-editor-copy .m2-icon-btn .m2-icon {
+  width: 16px;
+  height: 16px;
+}
 #m2-sidebar .m2-capture-editor.m2-busy button,
 #m2-sidebar .m2-capture-editor.m2-busy input {
   pointer-events: none;
@@ -267,6 +289,8 @@ export class CaptureEditor {
   private readonly lineLabel: HTMLElement;
   private readonly playButton: HTMLButtonElement;
   private readonly confirmButton: HTMLButtonElement;
+  private readonly copyButtons: Record<CopyKind, HTMLButtonElement>;
+  private readonly copyTimers: Partial<Record<CopyKind, number>> = {};
   private options: CaptureEditorOptions | null = null;
   private frameTimer: number | undefined;
   private previewing = false;
@@ -328,11 +352,23 @@ export class CaptureEditor {
     );
 
     const actions = element('div', 'm2-editor-actions');
+    const copyGroup = element('div', 'm2-editor-copy');
+    this.copyButtons = {
+      audio: button('m2-icon-btn', '', COPY_BUTTON.audio.title),
+      image: button('m2-icon-btn', '', COPY_BUTTON.image.title),
+    };
+    for (const kind of ['audio', 'image'] as const) {
+      const el = this.copyButtons[kind];
+      el.ariaLabel = COPY_BUTTON[kind].title;
+      setButtonContent(el, COPY_BUTTON[kind].icon);
+      el.addEventListener('click', () => void this.copy(kind));
+      copyGroup.append(el);
+    }
     const cancel = button('m2-btn m2-muted', 'Cancel');
     this.confirmButton = button('m2-btn m2-primary', '');
     setButtonContent(this.confirmButton, 'plus', 'Add to Anki');
     cancel.addEventListener('click', () => this.cancel());
-    actions.append(cancel, this.confirmButton);
+    actions.append(copyGroup, cancel, this.confirmButton);
 
     this.host.append(style, heading, audioSection, frameSection, actions);
 
@@ -366,6 +402,8 @@ export class CaptureEditor {
     this.frameInput.value = String(Math.round(options.imageMs));
     this.lineLabel.textContent =
       options.selectedLineCount === 1 ? '1 selected line' : `${options.selectedLineCount} selected lines`;
+    this.copyButtons.audio.style.display = options.onCopyAudio ? '' : 'none';
+    this.copyButtons.image.style.display = options.onCopyImage ? '' : 'none';
     this.renderCueRanges(options);
     this.render();
     this.host.classList.add('m2-open');
@@ -388,6 +426,7 @@ export class CaptureEditor {
     setButtonContent(this.playButton, 'play');
     this.playButton.title = 'Preview selected audio';
     setButtonContent(this.confirmButton, 'plus', 'Add to Anki');
+    for (const kind of ['audio', 'image'] as const) this.resetCopyButton(kind);
   }
 
   private draft(): CaptureDraft {
@@ -501,6 +540,77 @@ export class CaptureEditor {
         setButtonContent(this.confirmButton, 'plus', 'Add to Anki');
       }
     }
+  }
+
+  private async copy(kind: CopyKind): Promise<void> {
+    const options = this.options;
+    const handler = kind === 'audio' ? options?.onCopyAudio : options?.onCopyImage;
+    if (!options || !handler) return;
+    const draft = this.draft();
+    clearTimeout(this.frameTimer);
+    this.frameTimer = undefined;
+    if (this.previewing) options.onFrameChange(draft.imageMs);
+    const el = this.copyButtons[kind];
+    this.resetCopyButton(kind);
+    this.host.classList.add('m2-busy');
+    setButtonContent(el, 'loader');
+
+    const type = kind === 'audio' ? 'text/plain' : 'image/png';
+    let text = '';
+    const content =
+      kind === 'audio'
+        ? options.onCopyAudio!(draft).then((value) => {
+            text = value;
+            return new Blob([value], { type });
+          })
+        : options.onCopyImage!(draft);
+    // Hand the clipboard a pending item now, while the click's user
+    // activation is fresh: a replayed clip takes several seconds.
+    const written = navigator.clipboard.write([new ClipboardItem({ [type]: content })]);
+    written.catch(() => {});
+    let copied = false;
+    let captured = false;
+    try {
+      await content;
+      captured = true;
+      try {
+        await written;
+      } catch (error) {
+        if (!text) throw error;
+        await navigator.clipboard.writeText(text);
+      }
+      copied = true;
+      showToast(
+        kind === 'audio'
+          ? `Copied ${text} — paste it into an Anki field`
+          : 'Screenshot copied to the clipboard',
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      showToast(
+        captured ? `Could not write to the clipboard: ${message}` : message,
+        'error',
+      );
+    } finally {
+      if (this.options === options) {
+        this.host.classList.remove('m2-busy');
+        if (copied) {
+          setButtonContent(el, 'check');
+          this.copyTimers[kind] = window.setTimeout(
+            () => this.resetCopyButton(kind),
+            COPIED_FLASH_MS,
+          );
+        } else {
+          this.resetCopyButton(kind);
+        }
+      }
+    }
+  }
+
+  private resetCopyButton(kind: CopyKind): void {
+    clearTimeout(this.copyTimers[kind]);
+    delete this.copyTimers[kind];
+    setButtonContent(this.copyButtons[kind], COPY_BUTTON[kind].icon);
   }
 }
 

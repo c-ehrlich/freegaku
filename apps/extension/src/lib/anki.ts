@@ -305,6 +305,14 @@ async function invoke<T = unknown>(ankiUrl: string, action: string, params?: unk
   return data.result;
 }
 
+/** Store a standalone mp3 (no note) and return its media filename. */
+export async function storeAudioFile(
+  media: { base64: string; filenameHint: string },
+  ankiUrl = DEFAULT_ANKI_URL,
+): Promise<string> {
+  return await storeMedia(ankiUrl, media, 'mp3');
+}
+
 async function storeMedia(
   ankiUrl: string,
   media: { base64: string; filenameHint: string },

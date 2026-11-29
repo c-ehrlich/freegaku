@@ -1,11 +1,12 @@
 import { parseSrv3 } from '@migaku2/subtitles';
 import type { SubtitleCue } from '@migaku2/subtitles';
 import { blobToBase64 } from '../lib/blob';
-import { captureSpan } from '../lib/capture';
+import { captureFrame, captureSpan } from '../lib/capture';
 import { M2_SOURCE, isM2EmbedRequest, isM2Message } from '../lib/messages';
 import type {
   M2EmbedCaptureRequest,
   M2EmbedCaptureResponse,
+  M2EmbedFrameResponse,
   M2EmbedRequest,
   M2EmbedResponse,
   M2EmbedState,
@@ -103,6 +104,15 @@ async function dispatch(
   if (message.type === 'm2-embed-capture') {
     return await capture(video, message, resolvedVideoId());
   }
+  if (message.type === 'm2-embed-frame') {
+    const png = await captureFrame(video, message.timeMs, message.options);
+    const response: M2EmbedFrameResponse = {
+      ok: true,
+      pngBase64: await blobToBase64(png),
+      videoId: resolvedVideoId(),
+    };
+    return response;
+  }
   if (message.type === 'm2-embed-control') {
     if (message.action === 'pause') video.pause();
     else if (message.action === 'play') await video.play();
@@ -190,6 +200,7 @@ async function capture(
     imageTimeMs: imageMs,
     imageMaxWidth: message.options?.imageMaxWidth,
     jpegQuality: message.options?.jpegQuality,
+    image: message.options?.image,
   });
   const audioMp3 = await webmOpusToMp3(audioWebm);
   return {

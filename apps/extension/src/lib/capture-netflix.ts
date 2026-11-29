@@ -15,6 +15,8 @@ export interface NetflixCaptureOptions {
   imageTimeMs?: number;
   imageMaxWidth?: number;
   jpegQuality?: number;
+  /** false skips the screenshot (audio-only capture). */
+  image?: boolean;
 }
 
 export interface NetflixCaptureResult {
@@ -58,8 +60,10 @@ export async function captureNetflixSpan(
 
     const deadline =
       performance.now() + (t1 - t0) / (video.playbackRate || 1) + 10_000;
-    await waitUntilTime(video, imageTime, deadline);
-    imageJpeg = await grabNetflixFrame(video, opts).catch(() => null);
+    if (opts.image !== false) {
+      await waitUntilTime(video, imageTime, deadline);
+      imageJpeg = await grabNetflixFrame(video, opts).catch(() => null);
+    }
     await waitUntilTime(video, t1, deadline);
     control('pause');
 
@@ -140,6 +144,7 @@ function visibleVideoRect(video: HTMLVideoElement): DOMRect | null {
 async function grabNetflixFrame(
   video: HTMLVideoElement,
   opts: NetflixCaptureOptions,
+  type: 'image/jpeg' | 'image/png' = 'image/jpeg',
 ): Promise<Blob> {
   const hide = document.createElement('style');
   hide.textContent = SHOT_HIDE_CSS;
@@ -174,10 +179,26 @@ async function grabNetflixFrame(
   return await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
       (blob) => (blob ? resolve(blob) : reject(new Error('toBlob failed'))),
-      'image/jpeg',
+      type,
       opts.jpegQuality ?? 0.9,
     );
   });
+}
+
+/** A PNG still at timeMs, without replaying audio. Seeks go through the
+ * player API, which lands within ~1 s of the target. */
+export async function captureNetflixFrame(
+  video: HTMLVideoElement,
+  timeMs: number,
+  opts: Pick<NetflixCaptureOptions, 'imageMaxWidth'> = {},
+): Promise<Blob> {
+  control('pause');
+  if (Math.abs(video.currentTime * 1000 - timeMs) > 120) {
+    control('seek', timeMs);
+    await waitFor(() => Math.abs(video.currentTime * 1000 - timeMs) < 900, 8000, 'Netflix seek');
+  }
+  await waitFor(() => !video.seeking && video.readyState >= 2, 5000, 'Netflix frame');
+  return await grabNetflixFrame(video, opts, 'image/png');
 }
 
 function waitFor(cond: () => boolean, timeoutMs: number, what: string): Promise<void> {

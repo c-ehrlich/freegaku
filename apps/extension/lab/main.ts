@@ -146,6 +146,16 @@ function openCapture(sidebar: Sidebar, from: number, to: number): void {
     onPreviewAudio: async () => {},
     onConfirm: async () => true,
     onCancel: () => {},
+    onCopyAudio: async () => {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      return '[sound:m2_lab_example.mp3]';
+    },
+    onCopyImage: async () => {
+      const bitmap = await createImageBitmap(await (await fetch('/frame.jpg')).blob());
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      canvas.getContext('2d')!.drawImage(bitmap, 0, 0);
+      return await canvas.convertToBlob({ type: 'image/png' });
+    },
   });
 }
 

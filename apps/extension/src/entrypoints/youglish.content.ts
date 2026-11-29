@@ -1,6 +1,8 @@
 import type { SubtitleCue } from '@migaku2/subtitles';
+import { base64ToBlob } from '../lib/blob';
 import type { CaptureDraft } from '../lib/capture-editor';
 import { captureTimingForSelection } from '../lib/capture-timing';
+import { assertAnkiReachable, storeAudioTag } from '../lib/clipboard-media';
 import {
   M2_SOURCE,
   isM2Message,
@@ -192,9 +194,60 @@ export default defineContentScript({
             if (previewSession === session) previewSession = null;
             void session.restore().catch(showEmbedError);
           },
+          onCopyAudio: (draft) => copyAudio(request, result.videoId, draft),
+          onCopyImage: (draft) => copyImage(result.videoId, draft),
         });
       } catch (error) {
         showEmbedError(error);
+      }
+    }
+
+    /** Records the chosen range like a card capture and stores it in Anki,
+     * resolving to the [sound:] tag the editor copies. */
+    async function copyAudio(
+      request: SidebarMineRequest,
+      videoId: string,
+      draft: CaptureDraft,
+    ): Promise<string> {
+      if (mining) throw new Error('Already capturing — wait for the current card.');
+      await assertAnkiReachable();
+      mining = true;
+      sidebar.setRowBusy(request.from, request.to, true);
+      try {
+        const capture = await sendEmbed({
+          type: 'm2-embed-capture',
+          capture: draft,
+          options: { padStartMs: 0, padEndMs: 0, image: false },
+        });
+        if (!capture.ok) throw new Error(capture.error);
+        if (!('audioBase64' in capture)) throw new Error('The YouTube clip could not be captured.');
+        assertSameClip(videoId, capture.videoId);
+        return await storeAudioTag(
+          capture.audioBase64,
+          `${videoId}_${Math.floor(draft.startMs / 1000)}`,
+        );
+      } finally {
+        mining = false;
+        sidebar.setRowBusy(request.from, request.to, false);
+      }
+    }
+
+    async function copyImage(videoId: string, draft: CaptureDraft): Promise<Blob> {
+      if (mining) throw new Error('Already capturing — wait for the current card.');
+      const frame = await sendEmbed({
+        type: 'm2-embed-frame',
+        timeMs: draft.imageMs,
+        options: { imageMaxWidth: settings.imageMaxWidth },
+      });
+      if (!frame.ok) throw new Error(frame.error);
+      if (!('pngBase64' in frame)) throw new Error('The YouTube frame could not be captured.');
+      assertSameClip(videoId, frame.videoId);
+      return base64ToBlob(frame.pngBase64, 'image/png');
+    }
+
+    function assertSameClip(videoId: string, capturedId: string | null): void {
+      if (capturedId !== videoId || currentResult?.videoId !== videoId) {
+        throw new Error('The YouGlish video changed during capture. Try the new clip again.');
       }
     }
 
