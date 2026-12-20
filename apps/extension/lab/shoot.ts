@@ -43,6 +43,9 @@ const SHOTS: Shot[] = [
   { name: 'yt-dark-idle', path: lab('scene=idle'), act: hoverRow(12), panel: true },
   { name: 'yt-light-idle', path: lab('scene=idle&theme=light'), act: hoverRow(12), panel: true },
   { name: 'yt-dark-chip', path: lab('scene=chip'), panel: true },
+  { name: 'yt-dark-search', path: lab('scene=search'), panel: true },
+  { name: 'yt-light-search', path: lab('scene=search&theme=light'), panel: true },
+  { name: 'yt-dark-search-none', path: lab('scene=search&q=存在しない'), panel: true },
   { name: 'yt-dark-explain-ask', path: lab('scene=explain-ask'), panel: true },
   { name: 'yt-dark-streaming', path: lab('scene=streaming&stream=hold'), panel: true },
   { name: 'yt-dark-explain', path: lab('scene=explain'), panel: true },
@@ -58,6 +61,7 @@ const SHOTS: Shot[] = [
   { name: 'yt-dark-prompt', path: lab('scene=prompt') },
   { name: 'yt-dark-floating', path: lab('scene=floating'), viewport: { width: 1000, height: 800 }, panel: true },
   { name: 'nf-idle', path: lab('scene=idle&host=netflix'), act: hoverRow(12), panel: true },
+  { name: 'nf-search', path: lab('scene=search&q=マウスボシュ&host=netflix'), panel: true },
   { name: 'nf-explain', path: lab('scene=explain&host=netflix'), panel: true },
   { name: 'nf-capture', path: lab('scene=capture&host=netflix'), panel: true },
   ...['Anki', 'Card mapping', 'Quick cards', 'Whisper', 'AI', 'Hotkeys', 'Capture'].flatMap((section) =>

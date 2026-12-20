@@ -57,6 +57,7 @@ Right-click the Freegaku toolbar icon → **Options** (opens in a tab):
 | Action | How |
 |---|---|
 | Toggle sidebar / overlay | `Alt+T` / `Alt+S` |
+| Search the subtitles | magnifier button in the sidebar; `Enter` / `Shift+Enter` for next / previous, `Esc` to close. Finds words split across lines. Jumping only scrolls; click a line to play from it |
 | Mine a line | mine the word with Yomitan (hover text in the sidebar), then click the line's **＋** |
 | Mine current line | `Alt+M` (rebindable at `chrome://extensions/shortcuts`) |
 | Precisely mine selected text | drag-select within one line or across lines → **Adjust & add** → trim audio and choose the screenshot frame |
