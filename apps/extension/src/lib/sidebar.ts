@@ -1,4 +1,5 @@
-import type { SubtitleCue } from '@migaku2/subtitles';
+import { buildSearchText, findExact, toMatch } from '@migaku2/subtitles';
+import type { SearchMatch, SearchText, SubtitleCue } from '@migaku2/subtitles';
 import { CaptureEditor } from './capture-editor';
 import type { CaptureEditorOptions } from './capture-editor';
 import { formatClock, toTranscriptCues } from './assistant';
@@ -6,6 +7,7 @@ import { AssistantPanel } from './assistant-panel';
 import type { AssistantPanelOptions } from './assistant-panel';
 import { explainContextFromCues } from './explain';
 import type { AssistantTurn, TrackInfo, VideoInfo } from './messages';
+import { SEARCH_CSS, SearchBar } from './search-bar';
 import { SUMMARY_MAX_CHARS, measureTranscript, summaryContextFromCues } from './summary';
 import { showToast } from './toast';
 import { icon, setButtonContent } from './ui/icons';
@@ -30,14 +32,18 @@ export interface SidebarMineRequest {
 //
 // YouTube sets <html dark> in dark mode; its --yt-spec-* vars aren't reliably
 // resolvable from injected elements, so the tokens carry both themes.
-const CSS = `
+const SIDEBAR_CSS = `
 #m2-sidebar {
+  --m2-search-height: 0px;
   display: flex;
   flex-direction: column;
   background: var(--m2-surface);
   border-radius: var(--m2-radius);
   margin-bottom: 16px;
   overflow: hidden;
+}
+#m2-sidebar.m2-searching {
+  --m2-search-height: 40px;
 }
 #m2-sidebar.m2-floating {
   position: fixed;
@@ -88,7 +94,7 @@ const CSS = `
 }
 #m2-sidebar .m2-list {
   position: relative;
-  max-height: calc(100vh - 280px);
+  max-height: calc(100vh - 280px - var(--m2-search-height));
   min-height: 120px;
   overflow-y: auto;
   padding: 6px;
@@ -96,21 +102,21 @@ const CSS = `
   scrollbar-color: var(--m2-input) transparent;
 }
 #m2-sidebar.m2-floating .m2-list {
-  max-height: calc(100vh - 220px);
+  max-height: calc(100vh - 220px - var(--m2-search-height));
 }
 #m2-sidebar.m2-editing .m2-list {
-  max-height: calc(100vh - 530px);
+  max-height: calc(100vh - 530px - var(--m2-search-height));
   min-height: 80px;
 }
 #m2-sidebar.m2-floating.m2-editing .m2-list {
-  max-height: calc(100vh - 470px);
+  max-height: calc(100vh - 470px - var(--m2-search-height));
 }
 #m2-sidebar.m2-assisting .m2-list {
-  max-height: calc(100vh - 620px);
+  max-height: calc(100vh - 620px - var(--m2-search-height));
   min-height: 80px;
 }
 #m2-sidebar.m2-floating.m2-assisting .m2-list {
-  max-height: calc(100vh - 560px);
+  max-height: calc(100vh - 560px - var(--m2-search-height));
 }
 #m2-sidebar .m2-row {
   display: grid;
@@ -215,7 +221,7 @@ const CSS = `
   padding: 0 12px;
   font-size: 13px;
 }
-`;
+${SEARCH_CSS}`;
 
 export class Sidebar {
   readonly host: HTMLElement;
@@ -231,6 +237,14 @@ export class Sidebar {
   /** The summary thread for the cues it was written from; dropped when they change. */
   private summary: SummaryState | null = null;
   private generating = false;
+  private readonly searchBar: SearchBar;
+  /** The cues flattened for searching; built on the first search. */
+  private searchText: SearchText | null = null;
+  private matches: SearchMatch[] = [];
+  private currentMatch = -1;
+  /** The learner is looking at matches, so the list must not follow playback. */
+  private browsingMatches = false;
+  private searchEl!: HTMLButtonElement;
   private summarizeEl!: HTMLButtonElement;
   private genEl!: HTMLButtonElement;
   private copyEl!: HTMLButtonElement;
@@ -272,7 +286,7 @@ export class Sidebar {
     this.host.className = 'm2-theme';
 
     const style = document.createElement('style');
-    style.textContent = CSS;
+    style.textContent = SIDEBAR_CSS;
     this.host.append(style);
 
     const header = document.createElement('div');
@@ -304,7 +318,22 @@ export class Sidebar {
     this.summarizeEl.ariaLabel = 'Summarize this video';
     this.summarizeEl.addEventListener('click', () => this.toggleSummaryPanel());
     this.renderSummarizeButton();
-    header.append(title, this.selectEl, this.genEl, this.summarizeEl, this.copyEl);
+    this.searchEl = document.createElement('button');
+    this.searchEl.className = 'm2-icon-btn m2-search-toggle';
+    setButtonContent(this.searchEl, 'search');
+    this.searchEl.title = 'Search subtitles';
+    this.searchEl.ariaLabel = 'Search subtitles';
+    this.searchEl.disabled = true;
+    this.searchEl.addEventListener('click', () => {
+      if (this.searchBar.isOpen) this.closeSearch();
+      else this.openSearch();
+    });
+    header.append(title, this.selectEl, this.searchEl, this.genEl, this.summarizeEl, this.copyEl);
+
+    this.searchBar = new SearchBar();
+    this.searchBar.onQuery = () => this.runSearch();
+    this.searchBar.onStep = (direction) => this.stepMatch(direction);
+    this.searchBar.onClose = () => this.closeSearch();
 
     this.statusEl = document.createElement('div');
     this.statusEl.className = 'm2-status';
@@ -352,6 +381,7 @@ export class Sidebar {
 
     this.host.append(
       header,
+      this.searchBar.host,
       this.statusEl,
       this.listEl,
       this.captureEditor.host,
@@ -400,7 +430,7 @@ export class Sidebar {
       time.className = 'm2-time';
       time.textContent = formatTime(cue.start);
       time.title = 'Jump here';
-      time.addEventListener('click', () => this.onSeek?.(cue.start));
+      time.addEventListener('click', () => this.seekTo(cue));
 
       const text = document.createElement('div');
       text.className = 'm2-text';
@@ -408,7 +438,7 @@ export class Sidebar {
       // Seek on text click too, but never when the user is selecting text
       // (selection across rows is how multi-line mining works).
       text.addEventListener('click', () => {
-        if (window.getSelection()?.isCollapsed) this.onSeek?.(cue.start);
+        if (window.getSelection()?.isCollapsed) this.seekTo(cue);
       });
 
       const add = document.createElement('button');
@@ -431,6 +461,17 @@ export class Sidebar {
       return row;
     });
     this.listEl.replaceChildren(...this.rows);
+    this.searchText = null;
+    this.searchEl.disabled = cues.length === 0 && !this.searchBar.isOpen;
+    if (cues.length === 0) this.browsingMatches = false;
+    // New cues under an open search (track switch, generation growing the
+    // transcript) must not move the learner around.
+    if (this.searchBar.isOpen) this.runSearch({ keepPlace: true });
+  }
+
+  private seekTo(cue: SubtitleCue): void {
+    this.browsingMatches = false; // follow playback from here
+    this.onSeek?.(cue.start);
   }
 
   setStatus(message: string | null, withRetry = false): void {
@@ -465,7 +506,7 @@ export class Sidebar {
     this.activeIndex = next;
     if (next >= 0) {
       this.rows[next]?.classList.add('m2-active');
-      if (autoscroll && !this.hovering && !this.captureEditor.isOpen) this.centerRow(next);
+      if (autoscroll && !this.hovering && this.followsPlayback) this.centerRow(next);
     }
   }
 
@@ -476,7 +517,11 @@ export class Sidebar {
 
   /** Snap the active row back to the vertical center (e.g. on play-resume). */
   recenter(): void {
-    if (this.activeIndex >= 0 && !this.captureEditor.isOpen) this.centerRow(this.activeIndex);
+    if (this.activeIndex >= 0 && this.followsPlayback) this.centerRow(this.activeIndex);
+  }
+
+  private get followsPlayback(): boolean {
+    return !this.captureEditor.isOpen && !this.browsingMatches;
   }
 
   setRowBusy(from: number, to: number, busy: boolean): void {
@@ -495,7 +540,87 @@ export class Sidebar {
       this.hideChip();
       this.cancelCaptureEditor();
       this.closeAssistantPanel();
+      this.closeSearch();
     }
+  }
+
+  private openSearch(): void {
+    this.host.classList.add('m2-searching');
+    this.searchEl.classList.add('m2-on');
+    this.searchBar.open();
+    this.runSearch();
+  }
+
+  private closeSearch(): void {
+    if (!this.searchBar.isOpen) return;
+    this.searchBar.close();
+    this.host.classList.remove('m2-searching');
+    this.searchEl.classList.remove('m2-on');
+    this.searchEl.disabled = this.cues.length === 0;
+    this.browsingMatches = false;
+    this.showMatches([], -1);
+    this.recenter();
+  }
+
+  /** Search for the typed query. keepPlace: the cues changed under the same
+   * query, so stay on the current match and don't scroll. */
+  private runSearch({ keepPlace = false } = {}): void {
+    this.searchText ??= buildSearchText(this.cues);
+    const text = this.searchText;
+    const matches = findExact(text, this.searchBar.query).map((range) => toMatch(text, range));
+    const place = keepPlace ? this.matches[this.currentMatch] : undefined;
+    // Like a browser's find: start from where the learner is, not from the top.
+    const next = matches.findIndex((m) =>
+      place
+        ? m.from > place.from || (m.from === place.from && m.startOffset >= place.startOffset)
+        : m.to >= this.activeIndex,
+    );
+    if (!keepPlace) this.browsingMatches = matches.length > 0;
+    this.showMatches(matches, next >= 0 ? next : matches.length - 1);
+    if (!keepPlace) this.revealMatch();
+  }
+
+  private stepMatch(direction: 1 | -1): void {
+    const total = this.matches.length;
+    if (total === 0) return;
+    this.browsingMatches = true;
+    this.showMatches(this.matches, (this.currentMatch + direction + total) % total);
+    this.revealMatch();
+  }
+
+  private revealMatch(): void {
+    const match = this.matches[this.currentMatch];
+    if (match) this.centerRow(match.from, 'instant');
+  }
+
+  /** Paint matches with the CSS Custom Highlight API: the cue text nodes stay
+   * whole, which Yomitan and selection offsets rely on. */
+  private showMatches(matches: SearchMatch[], current: number): void {
+    this.matches = matches;
+    this.currentMatch = current;
+    this.searchBar.setCount(current + 1, matches.length);
+    const others = new Highlight();
+    const active = new Highlight();
+    active.priority = 1;
+    matches.forEach((match, i) => {
+      const start = this.cueTextNode(match.from);
+      const end = this.cueTextNode(match.to);
+      if (!start || !end) return;
+      (i === current ? active : others).add(
+        new StaticRange({
+          startContainer: start,
+          startOffset: match.startOffset,
+          endContainer: end,
+          endOffset: match.endOffset,
+        }),
+      );
+    });
+    CSS.highlights.set('m2-search', others);
+    CSS.highlights.set('m2-search-current', active);
+  }
+
+  private cueTextNode(i: number): Node | null {
+    return this.rows[i]?.querySelector('.m2-text')?.firstChild ?? null;
   }
 
   showExplainPanel(request: SidebarMineRequest): void {

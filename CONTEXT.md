@@ -22,6 +22,16 @@ _Avoid_: ASR track (outside code), auto subs
 Text the learner highlighted within the transcript, spanning one or more cues, with character offsets into the first and last cue.
 _Avoid_: Highlight, span
 
+### Searching
+
+**Match**:
+One place in the transcript where the learner's search text occurs. A match may span cues, because auto-generated transcripts break mid-word.
+_Avoid_: Hit, result
+
+**Exact match**:
+A match of the same characters, ignoring only character width, letter case, spacing in Japanese, and line breaks.
+_Avoid_: Strict match
+
 ### Mining
 
 **Capture editor**:

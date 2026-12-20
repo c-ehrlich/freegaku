@@ -24,6 +24,9 @@ const LIGHT = `
   --m2-active: rgba(6, 95, 212, 0.08);
   --m2-active-fg: inherit;
   --m2-time: #065fd4;
+  --m2-match: rgba(255, 193, 7, 0.45);
+  --m2-match-current: #ff9632;
+  --m2-match-current-fg: #0f0f0f;
   --m2-danger: #d93036;
   --m2-success: #1a7f4b;
   --m2-warn: #b26a00;
@@ -48,6 +51,9 @@ const DARK = `
   --m2-active: rgba(62, 166, 255, 0.1);
   --m2-active-fg: inherit;
   --m2-time: #3ea6ff;
+  --m2-match: rgba(255, 213, 79, 0.32);
+  --m2-match-current: #ff9632;
+  --m2-match-current-fg: #0f0f0f;
   --m2-danger: #ff6369;
   --m2-success: #3dd68c;
   --m2-warn: #ffb224;

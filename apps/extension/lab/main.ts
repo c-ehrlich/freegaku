@@ -1,8 +1,9 @@
 // Mounts the real in-page UI (Sidebar, Overlay, toast, prompt) next to a
 // fake host page and puts it in the state named by the URL:
-//   ?scene=idle|chip|explain|explain-ask|streaming|summary|summary-choice|capture|loading|error|toast|prompt|floating
+//   ?scene=idle|chip|search|explain|explain-ask|streaming|summary|summary-choice|capture|loading|error|toast|prompt|floating
 //   &theme=dark|light   (YouTube only; Netflix is always dark)
 //   &host=youtube|netflix
+//   &q=<text>            (search only)
 //   &style=<direction>  (lab/directions/<direction>.css, layered on top)
 // Sets <html data-ready> once the scene is settled, for lab/shoot.ts.
 import './mock-browser';
@@ -117,6 +118,10 @@ async function main(): Promise<void> {
     case 'capture':
       openCapture(sidebar, ACTIVE_INDEX - 1, ACTIVE_INDEX);
       break;
+    case 'search':
+      click('.m2-search-toggle');
+      typeSearch(params.get('q') ?? 'これ');
+      break;
     case 'toast':
       showToast('Added to “直接” — audio, screenshot, sentence');
       break;
@@ -190,6 +195,12 @@ function typeQuestion(text: string): void {
   const input = document.querySelector<HTMLTextAreaElement>('#m2-sidebar .m2-assistant-input')!;
   input.value = text;
   input.dispatchEvent(new Event('input'));
+}
+
+function typeSearch(text: string): void {
+  const input = document.querySelector<HTMLInputElement>('#m2-sidebar .m2-search-input')!;
+  input.value = text;
+  input.dispatchEvent(new InputEvent('input'));
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));

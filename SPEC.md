@@ -97,6 +97,10 @@ apps/worker/     (future) CF Worker: yt-dlp-style audio grab + server-side ASR f
    video paused/hovering, recenters on resume)/active-line/click-to-seek, track
    picker, Alt+T. Automatic InnerTube fallback when player URLs return empty
    (POT enforcement) — validated live.
+   Search row: exact matches highlighted in place (CSS Custom Highlight API, so
+   cue text nodes stay whole for Yomitan and selection offsets), never filtered,
+   since a drag across filtered rows would mine the hidden ones. Playback
+   auto-scroll pauses while stepping through matches and resumes on seek or close.
 2. **Overlay** ✅: current-line overlay in #movie_player, Alt+S, states persisted.
 3. **Mine** ✅: per-row ＋ button + multi-line selection chip; captureStream+
    MediaRecorder replay capture, lamejs MP3, canvas screenshot at span midpoint;
