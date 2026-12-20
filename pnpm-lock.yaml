@@ -20,6 +20,9 @@ importers:
       '@breezystack/lamejs':
         specifier: ^1.2.7
         version: 1.2.7
+      '@migaku2/japanese':
+        specifier: workspace:*
+        version: link:../../packages/japanese
       '@migaku2/subtitles':
         specifier: workspace:*
         version: link:../../packages/subtitles
@@ -93,6 +96,19 @@ importers:
       wrangler:
         specifier: ^4.0.0
         version: 4.107.0(@cloudflare/workers-types@4.20260702.1)
+
+  packages/japanese:
+    dependencies:
+      '@migaku2/subtitles':
+        specifier: workspace:*
+        version: link:../subtitles
+    devDependencies:
+      typescript:
+        specifier: ^5.8.0
+        version: 5.9.3
+      vitest:
+        specifier: ^3.0.0
+        version: 3.2.6
 
   packages/subtitles:
     devDependencies:

@@ -1,3 +1,5 @@
+import { findLoose } from '@migaku2/japanese';
+import type { LooseRange, LooseWord } from '@migaku2/japanese';
 import { buildSearchText, findExact, toMatch } from '@migaku2/subtitles';
 import type { SearchMatch, SearchText, SubtitleCue } from '@migaku2/subtitles';
 import { CaptureEditor } from './capture-editor';
@@ -6,7 +8,13 @@ import { formatClock, toTranscriptCues } from './assistant';
 import { AssistantPanel } from './assistant-panel';
 import type { AssistantPanelOptions } from './assistant-panel';
 import { explainContextFromCues } from './explain';
-import type { AssistantTurn, TrackInfo, VideoInfo } from './messages';
+import type {
+  AssistantTurn,
+  M2ExpandQueryRequest,
+  M2ExpandQueryResponse,
+  TrackInfo,
+  VideoInfo,
+} from './messages';
 import { SEARCH_CSS, SearchBar } from './search-bar';
 import { SUMMARY_MAX_CHARS, measureTranscript, summaryContextFromCues } from './summary';
 import { showToast } from './toast';
@@ -24,6 +32,8 @@ export interface SidebarMineRequest {
   startOffset?: number;
   endOffset?: number;
 }
+
+const STORAGE_SEARCH_LOOSE = 'searchLoose';
 
 // Plain DOM, no shadow root: Yomitan must be able to scan the subtitle text,
 // and shadow-root piercing is not something we can rely on. All styles are
@@ -44,6 +54,9 @@ const SIDEBAR_CSS = `
 }
 #m2-sidebar.m2-searching {
   --m2-search-height: 40px;
+}
+#m2-sidebar.m2-searching:has(.m2-search-hint:not([hidden])) {
+  --m2-search-height: 62px;
 }
 #m2-sidebar.m2-floating {
   position: fixed;
@@ -240,10 +253,16 @@ export class Sidebar {
   private readonly searchBar: SearchBar;
   /** The cues flattened for searching; built on the first search. */
   private searchText: SearchText | null = null;
-  private matches: SearchMatch[] = [];
+  /** Kana in the transcript: loose search has something to work with. */
+  private japanese = false;
+  /** The words the current query may mean; null until the background answers. */
+  private looseWords: { query: string; words: LooseWord[] } | null = null;
+  private matches: SidebarMatch[] = [];
   private currentMatch = -1;
   /** The learner is looking at matches, so the list must not follow playback. */
   private browsingMatches = false;
+  /** Stepped since the query last changed. */
+  private steppedMatches = false;
   private searchEl!: HTMLButtonElement;
   private summarizeEl!: HTMLButtonElement;
   private genEl!: HTMLButtonElement;
@@ -332,6 +351,13 @@ export class Sidebar {
 
     this.searchBar = new SearchBar();
     this.searchBar.onQuery = () => this.runSearch();
+    this.searchBar.onLooseChange = (loose) => {
+      void browser.storage.local.set({ [STORAGE_SEARCH_LOOSE]: loose });
+      this.runSearch();
+    };
+    void browser.storage.local
+      .get(STORAGE_SEARCH_LOOSE)
+      .then((stored) => this.searchBar.setLoose(stored[STORAGE_SEARCH_LOOSE] === true));
     this.searchBar.onStep = (direction) => this.stepMatch(direction);
     this.searchBar.onClose = () => this.closeSearch();
 
@@ -462,6 +488,8 @@ export class Sidebar {
     });
     this.listEl.replaceChildren(...this.rows);
     this.searchText = null;
+    this.japanese = mostlyJapanese(cues);
+    this.searchBar.setLooseAvailable(this.japanese);
     this.searchEl.disabled = cues.length === 0 && !this.searchBar.isOpen;
     if (cues.length === 0) this.browsingMatches = false;
     // New cues under an open search (track switch, generation growing the
@@ -548,6 +576,7 @@ export class Sidebar {
     this.host.classList.add('m2-searching');
     this.searchEl.classList.add('m2-on');
     this.searchBar.open();
+    if (this.japanese) void expandQuery(''); // load the word list while the learner types
     this.runSearch();
   }
 
@@ -567,7 +596,15 @@ export class Sidebar {
   private runSearch({ keepPlace = false } = {}): void {
     this.searchText ??= buildSearchText(this.cues);
     const text = this.searchText;
-    const matches = findExact(text, this.searchBar.query).map((range) => toMatch(text, range));
+    const query = this.searchBar.query;
+    const words = this.looseWords?.query === query ? this.looseWords.words : null;
+    if (this.japanese && query && !words) this.requestLooseWords(query);
+    const loose = this.japanese && query ? findLoose(text, query, words ?? []) : [];
+    const matches: SidebarMatch[] =
+      this.japanese && this.searchBar.loose
+        ? loose.map((range) => ({ ...toMatch(text, range), exact: range.exact }))
+        : findExact(text, query).map((range) => ({ ...toMatch(text, range), exact: true }));
+    this.showSearchHint(matches.length, loose, words !== null || !this.japanese);
     const place = keepPlace ? this.matches[this.currentMatch] : undefined;
     // Like a browser's find: start from where the learner is, not from the top.
     const next = matches.findIndex((m) =>
@@ -575,15 +612,43 @@ export class Sidebar {
         ? m.from > place.from || (m.from === place.from && m.startOffset >= place.startOffset)
         : m.to >= this.activeIndex,
     );
-    if (!keepPlace) this.browsingMatches = matches.length > 0;
+    if (!keepPlace) {
+      this.browsingMatches = matches.length > 0;
+      this.steppedMatches = false;
+    }
     this.showMatches(matches, next >= 0 ? next : matches.length - 1);
     if (!keepPlace) this.revealMatch();
+  }
+
+  /** Search again once the background says what words the query may mean. */
+  private requestLooseWords(query: string): void {
+    void expandQuery(query).then((words) => {
+      if (!this.searchBar.isOpen || this.searchBar.query !== query) return;
+      this.looseWords = { query, words };
+      this.runSearch({ keepPlace: !this.searchBar.loose || this.steppedMatches });
+    });
+  }
+
+  /** In exact mode, say what loose would add; in loose mode, what it matched. */
+  private showSearchHint(shown: number, loose: LooseRange[], settled: boolean): void {
+    if (!settled && shown > 0) return; // keep the line steady until the words are in
+    if (this.searchBar.loose) {
+      const words = [...new Set(loose.flatMap((m) => m.word ?? []))];
+      const obvious = words.every((word) => word === this.searchBar.query);
+      this.searchBar.setHint(obvious ? null : `Matching ${words.join('、')}`);
+      return;
+    }
+    const more = loose.filter((m) => !m.exact).length;
+    if (more === 0) this.searchBar.setHint(null);
+    else if (shown === 0) this.searchBar.setHint(`No exact matches · ${more} loose`, true);
+    else this.searchBar.setHint(`${more} more loose ${more === 1 ? 'match' : 'matches'}`, true);
   }
 
   private stepMatch(direction: 1 | -1): void {
     const total = this.matches.length;
     if (total === 0) return;
     this.browsingMatches = true;
+    this.steppedMatches = true;
     this.showMatches(this.matches, (this.currentMatch + direction + total) % total);
     this.revealMatch();
   }
@@ -595,18 +660,19 @@ export class Sidebar {
 
   /** Paint matches with the CSS Custom Highlight API: the cue text nodes stay
    * whole, which Yomitan and selection offsets rely on. */
-  private showMatches(matches: SearchMatch[], current: number): void {
+  private showMatches(matches: SidebarMatch[], current: number): void {
     this.matches = matches;
     this.currentMatch = current;
     this.searchBar.setCount(current + 1, matches.length);
-    const others = new Highlight();
+    const exact = new Highlight();
+    const loose = new Highlight();
     const active = new Highlight();
     active.priority = 1;
     matches.forEach((match, i) => {
       const start = this.cueTextNode(match.from);
       const end = this.cueTextNode(match.to);
       if (!start || !end) return;
-      (i === current ? active : others).add(
+      (i === current ? active : match.exact ? exact : loose).add(
         new StaticRange({
           startContainer: start,
           startOffset: match.startOffset,
@@ -615,7 +681,8 @@ export class Sidebar {
         }),
       );
     });
-    CSS.highlights.set('m2-search', others);
+    CSS.highlights.set('m2-search', exact);
+    CSS.highlights.set('m2-search-loose', loose);
     CSS.highlights.set('m2-search-current', active);
   }
 
@@ -854,6 +921,21 @@ export class Sidebar {
   }
 }
 
+/** Words the query may mean; none if the background can't be asked (the
+ * extension was reloaded under this page). Kana folding still works then. */
+async function expandQuery(query: string): Promise<LooseWord[]> {
+  const request: M2ExpandQueryRequest = { type: 'm2-expand-query', query };
+  const response = (await browser.runtime.sendMessage(request).catch(() => null)) as M2ExpandQueryResponse | null;
+  return response?.ok ? response.words : [];
+}
+
+/** Judged by the cues, not the track's language code, which Whisper and some
+ * sites leave out. */
+function mostlyJapanese(cues: SubtitleCue[]): boolean {
+  const withKana = cues.filter((cue) => /[ぁ-んァ-ヺ]/.test(cue.text)).length;
+  return withKana > 0 && withKana >= cues.length / 4;
+}
+
 async function writeClipboard(text: string): Promise<void> {
   try {
     if (navigator.clipboard) {
@@ -897,6 +979,10 @@ function formatTime(ms: number): string {
   const s = total % 60;
   const mmss = `${m}:${String(s).padStart(2, '0')}`;
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : mmss;
+}
+
+interface SidebarMatch extends SearchMatch {
+  exact: boolean;
 }
 
 interface SummaryState {

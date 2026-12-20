@@ -32,6 +32,10 @@ _Avoid_: Hit, result
 A match of the same characters, ignoring only character width, letter case, spacing in Japanese, and line breaks.
 _Avoid_: Strict match
 
+**Loose match**:
+A match of any form of a word the search text may mean: another spelling (kana or kanji) or another conjugation. Every exact match is also a loose match. Only for Japanese transcripts.
+_Avoid_: Fuzzy match (nothing is approximate)
+
 ### Mining
 
 **Capture editor**:

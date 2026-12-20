@@ -1,0 +1,20 @@
+{
+  "name": "@migaku2/japanese",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build-lexicon": "node scripts/build-lexicon.ts"
+  },
+  "dependencies": {
+    "@migaku2/subtitles": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0",
+    "vitest": "^3.0.0"
+  }
+}

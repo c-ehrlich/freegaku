@@ -3,7 +3,7 @@
 //   ?scene=idle|chip|search|explain|explain-ask|streaming|summary|summary-choice|capture|loading|error|toast|prompt|floating
 //   &theme=dark|light   (YouTube only; Netflix is always dark)
 //   &host=youtube|netflix
-//   &q=<text>            (search only)
+//   &q=<text>&loose=1    (search only)
 //   &style=<direction>  (lab/directions/<direction>.css, layered on top)
 // Sets <html data-ready> once the scene is settled, for lab/shoot.ts.
 import './mock-browser';
@@ -120,7 +120,9 @@ async function main(): Promise<void> {
       break;
     case 'search':
       click('.m2-search-toggle');
+      if (params.get('loose')) click('.m2-search-loose');
       typeSearch(params.get('q') ?? 'これ');
+      await wait(1500); // the word list loads on first use
       break;
     case 'toast':
       showToast('Added to “直接” — audio, screenshot, sentence');
