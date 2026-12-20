@@ -1,3 +1,4 @@
+import { expandQuery } from '@migaku2/japanese';
 import {
   AnkiError,
   ankiAvailable,
@@ -9,6 +10,7 @@ import {
 } from '../lib/anki';
 import type { ChatMessage } from '../lib/assistant';
 import { buildExplainMessages } from '../lib/explain';
+import { loadLexicon } from '../lib/lexicon';
 import {
   ASSISTANT_PORT,
   isExplainRequest,
@@ -21,6 +23,8 @@ import {
   type M2EmbedCaptureRequest,
   type M2EmbedCaptureResponse,
   type M2EmbedResponse,
+  type M2ExpandQueryRequest,
+  type M2ExpandQueryResponse,
   type M2StoreAudioRequest,
   type M2StoreAudioResponse,
   type MineRequestMessage,
@@ -45,6 +49,7 @@ type BgMessage =
   | M2TargetCheckRequest
   | M2YouglishEmbedRequest
   | M2StoreAudioRequest
+  | M2ExpandQueryRequest
   | { type: 'm2-anki-check' }
   | { type: 'm2-open-settings' }
   | { type: 'm2-record-start' }
@@ -94,6 +99,8 @@ export default defineBackground(() => {
             return undefined;
           }
           return respond(handleStoreAudio(msg));
+        case 'm2-expand-query':
+          return respond(handleExpandQuery(msg));
         case 'm2-open-settings':
           void browser.runtime.openOptionsPage();
           return undefined;
@@ -226,6 +233,14 @@ function handleAssistantPort(port: Browser.runtime.Port): void {
       port.disconnect();
     })();
   });
+}
+
+const MAX_QUERY_CHARS = 100;
+
+async function handleExpandQuery(msg: M2ExpandQueryRequest): Promise<M2ExpandQueryResponse> {
+  const lexicon = await loadLexicon(browser.runtime.getURL('/lexicon.bin'));
+  const query = String(msg.query);
+  return { ok: true, words: query.length > MAX_QUERY_CHARS ? [] : expandQuery(query, lexicon) };
 }
 
 async function handleYouglishEmbed(

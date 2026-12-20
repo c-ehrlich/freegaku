@@ -1,3 +1,4 @@
+import type { LooseWord } from '@migaku2/japanese';
 // Shared message types for the MAIN-world <-> isolated-world postMessage channel.
 // Each bundle compiles its own copy; only plain-data types cross the boundary.
 
@@ -651,3 +652,15 @@ function isOptionalNumberInRange(value: unknown, min: number, max: number): bool
     (typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max)
   );
 }
+
+// --- Loose search: the background holds the word list -----------------------
+
+/** Ask which words a search query may mean. An empty query just loads the list. */
+export interface M2ExpandQueryRequest {
+  type: 'm2-expand-query';
+  query: string;
+}
+
+export type M2ExpandQueryResponse =
+  | { ok: true; words: LooseWord[] }
+  | { ok: false; error: string };

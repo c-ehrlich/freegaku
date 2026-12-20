@@ -25,6 +25,7 @@ const LIGHT = `
   --m2-active-fg: inherit;
   --m2-time: #065fd4;
   --m2-match: rgba(255, 193, 7, 0.45);
+  --m2-match-loose: rgba(6, 95, 212, 0.16);
   --m2-match-current: #ff9632;
   --m2-match-current-fg: #0f0f0f;
   --m2-danger: #d93036;
@@ -52,6 +53,7 @@ const DARK = `
   --m2-active-fg: inherit;
   --m2-time: #3ea6ff;
   --m2-match: rgba(255, 213, 79, 0.32);
+  --m2-match-loose: rgba(62, 166, 255, 0.28);
   --m2-match-current: #ff9632;
   --m2-match-current-fg: #0f0f0f;
   --m2-danger: #ff6369;

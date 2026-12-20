@@ -2,6 +2,9 @@
 // in a plain page. Must be imported before anything that touches `browser`.
 import { DEFAULT_SETTINGS } from '../src/lib/settings';
 import type { AssistantPortClientMessage, AssistantPortServerMessage } from '../src/lib/messages';
+import { expandQuery } from '@migaku2/japanese';
+import lexiconUrl from '../public/lexicon.bin?url';
+import { loadLexicon } from '../src/lib/lexicon';
 import { answerFor } from './fixtures';
 
 type Listener<T> = (value: T) => void;
@@ -27,6 +30,10 @@ const runtime = {
   id: 'lab',
   sendMessage: async (message: unknown) => {
     console.debug('[lab] sendMessage', message);
+    const { type, query } = message as { type?: string; query?: string };
+    if (type === 'm2-expand-query') {
+      return { ok: true, words: expandQuery(query ?? '', await loadLexicon(lexiconUrl)) };
+    }
     return { ok: true };
   },
   connect: () => {

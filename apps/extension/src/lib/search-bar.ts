@@ -49,6 +49,60 @@ export const SEARCH_CSS = `
   font-variant-numeric: tabular-nums;
   color: var(--m2-muted-fg);
 }
+#m2-sidebar .m2-search-loose {
+  flex: none;
+  height: 22px;
+  margin: 0 -5px 0 8px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: var(--m2-muted);
+  color: var(--m2-muted-fg);
+  font: 500 12px/1 var(--m2-font-ui);
+  cursor: pointer;
+  transition: background-color 0.12s, color 0.12s;
+}
+#m2-sidebar .m2-search-loose:hover {
+  color: var(--m2-fg);
+}
+#m2-sidebar .m2-search-loose:focus-visible,
+#m2-sidebar .m2-search-hint button:focus-visible {
+  outline: 2px solid var(--m2-ring);
+  outline-offset: 1px;
+}
+#m2-sidebar .m2-search-loose[aria-pressed='true'] {
+  background: var(--m2-primary-soft);
+  color: var(--m2-primary);
+}
+#m2-sidebar .m2-search-hint {
+  display: flex;
+  gap: 8px;
+  height: 18px;
+  margin: 0 16px 4px 23px;
+  font: 400 12px/18px var(--m2-font-cue);
+  color: var(--m2-muted-fg);
+}
+#m2-sidebar .m2-search-hint span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#m2-sidebar .m2-search-hint button {
+  flex: none;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--m2-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+#m2-sidebar .m2-search-hint button:hover {
+  text-decoration: underline;
+}
+#m2-sidebar .m2-text::highlight(m2-search-loose) {
+  background-color: var(--m2-match-loose);
+}
 #m2-sidebar .m2-text::highlight(m2-search) {
   background-color: var(--m2-match);
 }
@@ -66,15 +120,17 @@ export class SearchBar {
   private readonly countEl: HTMLElement;
   private readonly prevEl: HTMLButtonElement;
   private readonly nextEl: HTMLButtonElement;
+  private readonly looseEl: HTMLButtonElement;
+  private readonly hintEl: HTMLElement;
 
   onQuery?: (query: string) => void;
   /** Go to the next (1) or previous (-1) match. */
   onStep?: (direction: 1 | -1) => void;
   onClose?: () => void;
+  onLooseChange?: (loose: boolean) => void;
 
   constructor() {
     this.host = document.createElement('div');
-    this.host.className = 'm2-search';
     this.host.role = 'search';
     this.host.hidden = true;
     isolateKeys(this.host);
@@ -110,12 +166,26 @@ export class SearchBar {
     this.countEl.role = 'status';
     const field = document.createElement('div');
     field.className = 'm2-search-field';
-    field.append(this.inputEl, this.countEl);
+    this.looseEl = document.createElement('button');
+    this.looseEl.type = 'button';
+    this.looseEl.className = 'm2-search-loose';
+    this.looseEl.textContent = 'Loose';
+    this.looseEl.title = 'Also match other forms of the word: kana or kanji, any conjugation';
+    this.looseEl.hidden = true;
+    this.looseEl.addEventListener('click', () => this.changeLoose(!this.loose));
+    this.setLoose(false);
+    field.append(this.inputEl, this.countEl, this.looseEl);
 
     this.prevEl = iconButton('chevronUp', 'Previous match (Shift+Enter)', () => this.onStep?.(-1));
     this.nextEl = iconButton('chevronDown', 'Next match (Enter)', () => this.onStep?.(1));
     const close = iconButton('x', 'Close search (Esc)', () => this.onClose?.());
-    this.host.append(field, this.prevEl, this.nextEl, close);
+    const row = document.createElement('div');
+    row.className = 'm2-search';
+    row.append(field, this.prevEl, this.nextEl, close);
+    this.hintEl = document.createElement('div');
+    this.hintEl.className = 'm2-search-hint';
+    this.hintEl.hidden = true;
+    this.host.append(row, this.hintEl);
     this.setCount(0, 0);
   }
 
@@ -125,6 +195,39 @@ export class SearchBar {
 
   get query(): string {
     return this.inputEl.value.trim();
+  }
+
+  get loose(): boolean {
+    return this.looseEl.ariaPressed === 'true';
+  }
+
+  setLoose(loose: boolean): void {
+    this.looseEl.ariaPressed = String(loose);
+  }
+
+  setLooseAvailable(available: boolean): void {
+    this.looseEl.hidden = !available;
+  }
+
+  private changeLoose(loose: boolean): void {
+    this.setLoose(loose);
+    this.inputEl.focus({ preventScroll: true });
+    this.onLooseChange?.(loose);
+  }
+
+  /** The line under the input. offerLoose adds a button that turns loose on. */
+  setHint(text: string | null, offerLoose = false): void {
+    this.hintEl.hidden = text === null;
+    const label = document.createElement('span');
+    label.textContent = text;
+    label.title = text ?? '';
+    this.hintEl.replaceChildren(label);
+    if (!offerLoose) return;
+    const show = document.createElement('button');
+    show.type = 'button';
+    show.textContent = 'Show';
+    show.addEventListener('click', () => this.changeLoose(true));
+    this.hintEl.append(show);
   }
 
   /** Show the bar with the last query selected, ready to be typed over. */

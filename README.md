@@ -57,7 +57,7 @@ Right-click the Freegaku toolbar icon → **Options** (opens in a tab):
 | Action | How |
 |---|---|
 | Toggle sidebar / overlay | `Alt+T` / `Alt+S` |
-| Search the subtitles | magnifier button in the sidebar; `Enter` / `Shift+Enter` for next / previous, `Esc` to close. Finds words split across lines. Jumping only scrolls; click a line to play from it |
+| Search the subtitles | magnifier button in the sidebar; `Enter` / `Shift+Enter` for next / previous, `Esc` to close. Finds words split across lines. On Japanese subtitles, **Loose** also finds other forms of the word: kana or kanji, any conjugation (`かう` finds 買いました). Jumping only scrolls; click a line to play from it |
 | Mine a line | mine the word with Yomitan (hover text in the sidebar), then click the line's **＋** |
 | Mine current line | `Alt+M` (rebindable at `chrome://extensions/shortcuts`) |
 | Precisely mine selected text | drag-select within one line or across lines → **Adjust & add** → trim audio and choose the screenshot frame |
@@ -121,7 +121,16 @@ Scenes are listed at the top of `lab/main.ts` and `lab/shoot.ts`.
 ```
 apps/extension/      WXT MV3 extension (content scripts, background, options UI)
 apps/extension/lab/  UI lab: mocked scenes + Playwright screenshots
-packages/subtitles/  Pure-TS subtitle parsers (YouTube srv3, Netflix WebVTT)
+packages/subtitles/  Pure-TS subtitle parsers (YouTube srv3, Netflix WebVTT) + exact search
+packages/japanese/   Loose search: word list, conjugation, matching
 docs/netflix.md      How the Netflix integration works + fragility notes
 SPEC.md              Full product/architecture spec
 ```
+
+## Credits
+
+Loose search uses a word list derived from [JMdict](https://www.edrdg.org/wiki/index.php/JMdict-EDICT_Dictionary_Project),
+the property of the [Electronic Dictionary Research and Development Group](https://www.edrdg.org/),
+used in conformance with the Group's [licence](https://www.edrdg.org/edrdg/licence.html)
+(CC BY-SA 4.0), via [jmdict-simplified](https://github.com/scriptin/jmdict-simplified).
+Rebuild it with `pnpm --filter @migaku2/japanese build-lexicon`.

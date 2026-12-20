@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@breezystack/lamejs": "^1.2.7",
+    "@migaku2/japanese": "workspace:*",
     "@migaku2/subtitles": "workspace:*",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

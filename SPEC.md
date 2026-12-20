@@ -101,6 +101,11 @@ apps/worker/     (future) CF Worker: yt-dlp-style audio grab + server-side ASR f
    cue text nodes stay whole for Yomitan and selection offsets), never filtered,
    since a drag across filtered rows would mine the hidden ones. Playback
    auto-scroll pauses while stepping through matches and resumes on seek or close.
+   Loose search expands the query, not the transcript: the background looks the
+   query up in a JMdict word list (undoing conjugation), and the sidebar matches
+   every spelling and conjugation of those words. No tokenizer: its dictionary
+   would be ~17 MB, and it segments auto-captions unreliably. Exact is the
+   default; it says how many more matches loose would find.
 2. **Overlay** ✅: current-line overlay in #movie_player, Alt+S, states persisted.
 3. **Mine** ✅: per-row ＋ button + multi-line selection chip; captureStream+
    MediaRecorder replay capture, lamejs MP3, canvas screenshot at span midpoint;
