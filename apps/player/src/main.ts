@@ -1,6 +1,6 @@
-import { extension, storage } from './bridge'; // first: provides `browser`
+import { extension, loadWordList, storage } from './bridge'; // first: provides `browser`
 import { Overlay } from '@migaku2/extension/lib/overlay';
-import { Sidebar } from '@migaku2/extension/lib/sidebar';
+import { Sidebar, mostlyJapanese } from '@migaku2/extension/lib/sidebar';
 import { showToast } from '@migaku2/extension/lib/toast';
 import type { SubtitleCue } from '@migaku2/subtitles';
 import { Controls } from './controls';
@@ -196,6 +196,7 @@ library.onChange = (state) => {
   if (changed) {
     cues = state.cues;
     sidebar.setCues(cues);
+    if (mostlyJapanese(cues)) void loadWordList().catch(() => {}); // a search tries again
     sidebar.updateTime(video.currentTime * 1000, false);
     sidebar.recenter();
   }

@@ -82,6 +82,15 @@ export function prepareDecoder(codec: string | null): Promise<void> {
   const key = codec === 'eac3' ? 'ac3' : (codec ?? '');
   const load = loaders[key];
   if (!load) return Promise.resolve();
-  if (!registered.has(key)) registered.set(key, load());
-  return registered.get(key)!;
+  let loading = registered.get(key);
+  if (!loading) {
+    loading = load().catch((e: unknown) => {
+      registered.delete(key); // let the next attempt try again
+      console.warn('[player] loading the audio decoder failed', e);
+      // Offline, or a deploy has replaced the files this page was built with.
+      throw new Error('The decoder for this file’s sound couldn’t be loaded. Reload the page and open the file again.');
+    });
+    registered.set(key, loading);
+  }
+  return loading;
 }

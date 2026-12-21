@@ -931,7 +931,7 @@ async function expandQuery(query: string): Promise<LooseWord[]> {
 
 /** Judged by the cues, not the track's language code, which Whisper and some
  * sites leave out. */
-function mostlyJapanese(cues: SubtitleCue[]): boolean {
+export function mostlyJapanese(cues: SubtitleCue[]): boolean {
   const withKana = cues.filter((cue) => /[ぁ-んァ-ヺ]/.test(cue.text)).length;
   return withKana > 0 && withKana >= cues.length / 4;
 }

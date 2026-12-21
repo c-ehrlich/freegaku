@@ -61,10 +61,13 @@ window.addEventListener('message', (event) => {
   }
 });
 
+/** 2.6 MB, so worth starting before the first loose search asks for it. */
+export const loadWordList = () => loadLexicon(lexiconUrl);
+
 /** Same answers as the extension's background, including when it's missing. */
 export async function sendMessage(message: { type: string; [key: string]: unknown }): Promise<unknown> {
   if (message.type === 'm2-expand-query') {
-    return { ok: true, words: expandQuery(String(message.query ?? ''), await loadLexicon(lexiconUrl)) };
+    return { ok: true, words: expandQuery(String(message.query ?? ''), await loadWordList()) };
   }
   if (!extension.connected) return { ok: false, error: NOT_CONNECTED };
   const id = crypto.randomUUID();
