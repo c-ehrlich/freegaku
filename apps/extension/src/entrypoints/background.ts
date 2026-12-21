@@ -1,4 +1,5 @@
-import { expandQuery } from '@migaku2/japanese';
+import { containsWord, expandQuery } from '@migaku2/japanese';
+import type { LooseWord } from '@migaku2/japanese';
 import {
   AnkiError,
   ankiAvailable,
@@ -238,9 +239,22 @@ function handleAssistantPort(port: Browser.runtime.Port): void {
 const MAX_QUERY_CHARS = 100;
 
 async function handleExpandQuery(msg: M2ExpandQueryRequest): Promise<M2ExpandQueryResponse> {
-  const lexicon = await loadLexicon(browser.runtime.getURL('/lexicon.bin'));
-  const query = String(msg.query);
-  return { ok: true, words: query.length > MAX_QUERY_CHARS ? [] : expandQuery(query, lexicon) };
+  return { ok: true, words: await looseWords(String(msg.query)) };
+}
+
+async function looseWords(query: string): Promise<LooseWord[]> {
+  if (query.length > MAX_QUERY_CHARS) return [];
+  return expandQuery(query, await loadLexicon(browser.runtime.getURL('/lexicon.bin')));
+}
+
+/** Whether a sentence uses a card's word in any form: 買いました for 買う. */
+async function usesWord(sentence: string, word: string): Promise<boolean> {
+  const words = await looseWords(word).catch((e): LooseWord[] => {
+    // The learner is then asked to confirm, as for any sentence without the word.
+    console.warn('[Freegaku] Checking the card without the word list:', e);
+    return [];
+  });
+  return containsWord(sentence, word, words);
 }
 
 async function handleYouglishEmbed(
@@ -349,7 +363,12 @@ async function targetCheck(
   targetOverride?: MineRequestMessage['targetOverride'],
 ): Promise<TargetCheckResponse> {
   try {
-    const target = await checkLastMiningNote(lines.join('\n'), { mappings, ankiUrl, targetOverride });
+    const target = await checkLastMiningNote(lines.join('\n'), {
+      mappings,
+      ankiUrl,
+      targetOverride,
+      containsWord: usesWord,
+    });
     return { ok: true, target };
   } catch (e) {
     if (e instanceof TargetWordMismatchError) {
@@ -504,6 +523,7 @@ async function handleMine(msg: MineRequestMessage): Promise<MineResponse> {
               mappings: settings.mappings,
               ankiUrl: settings.ankiUrl,
               targetOverride: msg.targetOverride,
+              containsWord: usesWord,
             },
           );
     return { ok: true, word: result.word };

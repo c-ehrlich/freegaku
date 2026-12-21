@@ -4,7 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import { buildSearchText, findExact } from '@migaku2/subtitles';
 import { describe, expect, it } from 'vitest';
 import { GRAMMAR_WORDS } from '../src/inflect';
-import { Lexicon, expandQuery, findLoose } from '../src/index';
+import { Lexicon, containsWord, expandQuery, findLoose } from '../src/index';
 
 const lexicon = new Lexicon(
   gunzipSync(readFileSync(new URL('../../../apps/extension/public/lexicon.bin', import.meta.url))).toString(),
@@ -92,4 +92,31 @@ describe('loose search', () => {
   it('lists usual words first', () => {
     expect(expandQuery('かう', lexicon).map((w) => w.label).slice(0, 2).sort()).toEqual(['買う', '飼う'].sort());
   });
+});
+
+describe("checking a card's word against a sentence", () => {
+  const uses = (word: string, sentence: string) => containsWord(sentence, word, expandQuery(word, lexicon));
+
+  it.each([
+    ['買う', '韓国で買いましたね'],
+    ['食べる', 'もう食べちゃった'],
+    ['行く', '明日は行けないと思う'],
+    ['読む', '本を読んでいる'],
+    ['高い', 'そんなに高くなかった'],
+    ['勉強する', '毎日勉強してます'],
+    ['忘れる', '名前をわすれました'],
+    ['気を付ける', '気をつけてください'],
+    ['手に入れる', 'やっと手に入れたんだ'],
+    ['綺麗', 'きれいな部屋'],
+    ['持ち込む', '飲み物を持ち\n込んでもいい'], // split across lines
+  ])('%s is in %s', (word, sentence) => expect(uses(word, sentence)).toBe(true));
+
+  it.each([
+    ['買う', '駅に向かっています'],
+    ['食べる', '昨日は何も飲まなかった'],
+    ['着る', '友達がきた'],
+    ['高い', '安くて美味しい'],
+    ['入る', '全部入れてます'],
+    ['ほげふがぴよ', '韓国で買いましたね'], // not in the word list
+  ])('%s is not in %s', (word, sentence) => expect(uses(word, sentence)).toBe(false));
 });

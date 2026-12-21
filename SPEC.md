@@ -18,7 +18,8 @@ asbplayer and Animebook.
    and click **Adjust & add** to trim the audio range, preview it, and choose a screenshot
    frame within that local range. The extension captures sentence audio and a screenshot,
    finds the newest MINING note via
-   AnkiConnect, and fills:
+   AnkiConnect, asks for confirmation if the line does not contain the note's word in
+   any spelling or conjugation (matched as in loose search), and fills:
    - `Sentence-Audio` — `[sound:...]` MP3 clip of the selected span (± padding)
    - `Image` — video frame from the middle of the span (JPEG)
    - `Sentence` — text of the selected line(s), re-applying Yomitan's bold markup
