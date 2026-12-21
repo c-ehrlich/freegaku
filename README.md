@@ -9,50 +9,12 @@ the sentence text, and a source link to the Anki card you just created with
 [Yomitan](https://yomitan.wiki). See [SPEC.md](SPEC.md) for the full design and
 [docs/netflix.md](docs/netflix.md) for the Netflix internals.
 
-## From clone to installed extension
+## Install
 
-### Prerequisites
+Follow [the extension's README](apps/extension/README.md): build it, load it in
+Chrome, connect it to Anki.
 
-- **Node.js ≥ 20** and **pnpm** (`corepack enable` gives you pnpm)
-- **Anki** with the **AnkiConnect** add-on (code `2055492159`), running while you mine
-- **Yomitan** for the main workflow (Freegaku enriches the note Yomitan creates)
-
-### 1. Build
-
-```sh
-git clone https://github.com/c-ehrlich/freegaku.git
-cd freegaku
-pnpm install
-pnpm build
-```
-
-This emits the extension to `apps/extension/dist/chrome-mv3/` — the folder you
-load in the next step. (`dist/` is not checked in; nothing to load until you
-build.)
-
-### 2. Install (Chrome / Brave / any Chromium)
-
-1. Open `chrome://extensions` (or `brave://extensions`).
-2. Enable **Developer mode** (top right).
-3. Click **Load unpacked** and select `apps/extension/dist/chrome-mv3` (created
-   by the build step above).
-
-After pulling changes: `pnpm build`, then click the **↻ reload** button on the
-extension's card (the browser caches the manifest until you do).
-
-### Configure
-
-Right-click the Freegaku toolbar icon → **Options** (opens in a tab):
-
-- **Anki** — AnkiConnect URL + connection test.
-- **Card mapping** — per note type, choose which Anki field receives the
-  sentence audio / image / sentence text / origin. The ＋ button updates the
-  newest note of one of these types.
-- **Quick cards** — deck + note type for standalone cards (Front = text you
-  type, Back = sentence + audio + screenshot + origin).
-- **Hotkeys / Capture** — toggle keys, audio padding, screenshot size.
-
-### Use
+## Use
 
 | Action | How |
 |---|---|
