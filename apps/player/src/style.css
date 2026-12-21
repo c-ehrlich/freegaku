@@ -91,6 +91,9 @@ p {
 #empty .fine {
   font-size: 13px;
 }
+#empty a {
+  color: inherit;
+}
 .dragging::after {
   content: '';
   position: fixed;

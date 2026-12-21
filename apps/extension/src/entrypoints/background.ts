@@ -37,7 +37,7 @@ import {
   type AssistantResult,
 } from '../lib/messages';
 import { OpenRouterError, streamChat } from '../lib/openrouter';
-import { PLAYER_ORIGINS } from '../lib/player-bridge';
+import { PLAYER_URLS } from '../lib/player-bridge';
 import { getSettings, resolveModel } from '../lib/settings';
 import type { M2Settings } from '../lib/settings';
 import { buildSummaryMessages } from '../lib/summary';
@@ -145,7 +145,7 @@ const ALLOWED_YOUGLISH_ORIGINS = new Set([
 const ALLOWED_CONTENT_ORIGINS = new Set([
   ...ALLOWED_4989_ORIGINS,
   ...ALLOWED_YOUGLISH_ORIGINS,
-  ...PLAYER_ORIGINS,
+  ...PLAYER_URLS.map((url) => new URL(url).origin),
   'https://www.youtube.com',
   'https://m.youtube.com',
   'https://www.netflix.com',
