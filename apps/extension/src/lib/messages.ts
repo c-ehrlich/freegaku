@@ -251,9 +251,15 @@ export interface SummaryRequest {
   question: string;
 }
 
+/** Shown next to an error, for fixing it. */
+export interface HelpLink {
+  label: string;
+  url: string;
+}
+
 export type AssistantResult =
   | { ok: true; text: string; model: string; costUsd: number | null }
-  | { ok: false; error: string; code?: 'no-key' };
+  | { ok: false; error: string; code?: 'no-key'; link?: HelpLink };
 
 /** runtime.connect() port name. The client posts one start message; the
  * background streams deltas, posts done, and disconnects. A client disconnect

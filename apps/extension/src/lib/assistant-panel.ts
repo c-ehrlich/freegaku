@@ -5,7 +5,8 @@ import { guardFocus, isolateKeys } from './focus-guard';
 import { renderMarkdown } from './markdown';
 import { icon, setButtonContent } from './ui/icons';
 import type { IconName } from './ui/icons';
-import type { AssistantPortClientMessage, AssistantResult, AssistantTurn } from './messages';
+import type { AssistantPortClientMessage, AssistantResult, AssistantTurn, HelpLink } from './messages';
+import { helpLink } from './toast';
 
 // Docked at the bottom of the sidebar like the capture editor, with the same
 // visual language. Plain DOM (no shadow root) so Yomitan can scan answers.
@@ -158,6 +159,12 @@ const CSS = `
   margin-left: auto;
   padding: 0 8px;
   color: inherit;
+}
+#m2-sidebar .m2-assistant-error a {
+  flex: none;
+  margin-left: auto;
+  color: inherit;
+  font-weight: 500;
 }
 #m2-sidebar .m2-assistant-input {
   min-height: 40px;
@@ -452,7 +459,7 @@ export class AssistantPanel {
       answerEl.remove();
       if (question) this.threadEl.lastElementChild?.remove();
       this.inputEl.value = question;
-      if (result.error !== 'Cancelled') this.setError(result.error, !result.ok && result.code === 'no-key');
+      if (result.error !== 'Cancelled') this.setError(result.error, result.code === 'no-key', result.link);
       this.setPhase(this.history.length ? 'answered' : 'asking');
     }
     stickToBottom();
@@ -507,11 +514,12 @@ export class AssistantPanel {
     this.primaryButton.disabled = this.phase === 'answered' && !this.inputEl.value.trim();
   }
 
-  private setError(message: string | null, withSettings = false): void {
+  private setError(message: string | null, withSettings = false, link?: HelpLink): void {
     this.errorEl.hidden = message === null;
     this.errorEl.replaceChildren();
     if (message === null) return;
     this.errorEl.append(icon('circleAlert'), message);
+    if (link) this.errorEl.append(helpLink(link));
     if (withSettings) {
       const open = button('m2-btn m2-outline', 'Open settings');
       open.addEventListener('click', () => {

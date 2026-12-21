@@ -2,7 +2,11 @@
 // `browser` global. This page has none, so this module provides one: storage
 // lives in localStorage, loose search runs here, and everything else is
 // relayed to the extension when it is installed. Import it before the sidebar.
-import type { AssistantPortClientMessage, AssistantPortServerMessage } from '@migaku2/extension/lib/messages';
+import type {
+  AssistantPortClientMessage,
+  AssistantPortServerMessage,
+  HelpLink,
+} from '@migaku2/extension/lib/messages';
 import { loadLexicon } from '@migaku2/extension/lib/lexicon';
 import { isExtensionMessage, postFromPage } from '@migaku2/extension/lib/player-bridge';
 import type { PlayerCommand, PlayerPageMessage, PlayerSettings } from '@migaku2/extension/lib/player-bridge';
@@ -10,8 +14,12 @@ import { DEFAULT_SETTINGS } from '@migaku2/extension/lib/settings';
 import { expandQuery } from '@migaku2/japanese';
 import lexiconUrl from '../../extension/public/lexicon.bin?url';
 
-const NOT_CONNECTED =
-  'This needs the Freegaku extension. Install or update it, then reload this page.';
+export const NOT_CONNECTED = 'This needs the Freegaku extension.';
+/** Also linked from the start page (index.html). */
+export const INSTALL_LINK: HelpLink = {
+  label: 'How to install it',
+  url: 'https://github.com/c-ehrlich/freegaku/tree/main/apps/extension#readme',
+};
 
 type RequestMessage = Extract<PlayerPageMessage, { type: 'request' }>['message'];
 
@@ -76,7 +84,7 @@ function connect() {
     onDisconnect: { addListener: (l: () => void) => onDisconnect.push(l) },
     postMessage(start: AssistantPortClientMessage) {
       if (!extension.connected) {
-        const result = { ok: false as const, error: NOT_CONNECTED };
+        const result = { ok: false as const, error: NOT_CONNECTED, link: INSTALL_LINK };
         queueMicrotask(() => onMessage.forEach((l) => l({ type: 'done', result })));
         return;
       }

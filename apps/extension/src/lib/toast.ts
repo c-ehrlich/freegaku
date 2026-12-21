@@ -1,3 +1,4 @@
+import type { HelpLink } from './messages';
 import { icon } from './ui/icons';
 import { ensureUiStyles } from './ui/tokens';
 
@@ -31,16 +32,32 @@ const CSS = `
 .m2-toast.m2-error .m2-icon {
   color: var(--m2-danger);
 }
+.m2-toast a {
+  display: block;
+  width: fit-content;
+  margin-top: 4px;
+  color: inherit;
+  font-weight: 500;
+}
 @keyframes m2-toast-in {
   from { opacity: 0; transform: translateY(8px) scale(0.98); }
   to { opacity: 1; transform: none; }
 }
 `;
 
+export function helpLink({ label, url }: HelpLink): HTMLAnchorElement {
+  const a = document.createElement('a');
+  a.href = url;
+  a.target = '_blank';
+  a.rel = 'noopener';
+  a.textContent = label;
+  return a;
+}
+
 let currentToast: HTMLElement | null = null;
 let styled = false;
 
-export function showToast(text: string, kind: 'ok' | 'error' = 'ok'): void {
+export function showToast(text: string, kind: 'ok' | 'error' = 'ok', link?: HelpLink): void {
   ensureUiStyles();
   if (!styled || !document.getElementById('m2-toast-style')) {
     const style = document.createElement('style');
@@ -55,6 +72,7 @@ export function showToast(text: string, kind: 'ok' | 'error' = 'ok'): void {
   el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
   const message = document.createElement('span');
   message.textContent = text;
+  if (link) message.append(helpLink(link));
   el.append(icon(kind === 'ok' ? 'circleCheck' : 'circleAlert'), message);
   document.body.append(el);
   currentToast = el;
