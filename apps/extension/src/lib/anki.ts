@@ -69,9 +69,18 @@ export interface UpdateMapping {
   };
 }
 
+export interface TargetOptions {
+  mappings: UpdateMapping[];
+  ankiUrl?: string;
+  targetOverride?: TargetOverride;
+  /** Whether the sentence uses the word in another spelling or conjugation.
+   * Asked only when the word as written on the card is not in it. */
+  containsWord: (sentence: string, word: string) => Promise<boolean>;
+}
+
 export async function updateLastMiningNote(
   payload: MineNotePayload,
-  opts: { mappings: UpdateMapping[]; ankiUrl?: string; targetOverride?: TargetOverride },
+  opts: TargetOptions,
 ): Promise<MineResult> {
   const ankiUrl = opts.ankiUrl ?? DEFAULT_ANKI_URL;
   const { id, noteInfo, mapping, word } = await resolveTarget(ankiUrl, opts, payload.sentenceText);
@@ -118,7 +127,7 @@ export async function updateLastMiningNote(
 /** Resolve and validate the current eligible target without writing or storing media. */
 export async function checkLastMiningNote(
   sentenceText: string,
-  opts: { mappings: UpdateMapping[]; ankiUrl?: string; targetOverride?: TargetOverride },
+  opts: TargetOptions,
 ): Promise<TargetNote> {
   const ankiUrl = opts.ankiUrl ?? DEFAULT_ANKI_URL;
   const resolved = await resolveTarget(ankiUrl, opts, sentenceText);
@@ -127,7 +136,7 @@ export async function checkLastMiningNote(
 
 async function resolveTarget(
   ankiUrl: string,
-  opts: { mappings: UpdateMapping[]; targetOverride?: TargetOverride },
+  opts: TargetOptions,
   sentenceText: string | undefined,
 ): Promise<{ id: number; noteInfo: AnkiNoteInfo; mapping: UpdateMapping; word: string }> {
   const noteTypes = opts.mappings.map((m) => m.model).filter(Boolean);
@@ -172,7 +181,11 @@ async function resolveTarget(
   if (opts.targetOverride && normalizeComparable(word) !== normalizeComparable(opts.targetOverride.word)) {
     throw new AnkiError('The target card changed since confirmation. Please retry.');
   }
-  if (!opts.targetOverride && !matchesTarget(sentenceText ?? '', word, mapping, noteInfo)) {
+  if (
+    !opts.targetOverride &&
+    !matchesTarget(sentenceText ?? '', word, mapping, noteInfo) &&
+    !(await opts.containsWord(sentenceText ?? '', normalizeComparable(word)))
+  ) {
     throw new TargetWordMismatchError({ noteId: id, word });
   }
   return { id, noteInfo, mapping, word };

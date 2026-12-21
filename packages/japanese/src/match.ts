@@ -1,4 +1,4 @@
-import { findExact, foldQuery } from '@migaku2/subtitles';
+import { buildSearchText, findExact, foldQuery } from '@migaku2/subtitles';
 import type { SearchText, TextRange } from '@migaku2/subtitles';
 import type { LooseWord } from './expand';
 import { GRAMMAR, GRAMMAR_WORDS } from './inflect';
@@ -112,4 +112,10 @@ export function findLoose(text: SearchText, query: string, words: readonly Loose
     out.push({ ...c, exact: e < exact.length && exact[e]!.index < end });
   }
   return out;
+}
+
+/** Whether a sentence uses the word, in any spelling or conjugation. `words`
+ * is the word expanded. */
+export function containsWord(sentence: string, word: string, words: readonly LooseWord[]): boolean {
+  return findLoose(buildSearchText([{ start: 0, end: 0, text: sentence }]), word, words).length > 0;
 }
