@@ -147,6 +147,20 @@ apps/worker/     (future) CF Worker: yt-dlp-style audio grab + server-side ASR f
    generating. Over 250k characters the panel asks first: cancel, send the
    first 250k (a banner says where it stops) or send all (token estimate
    shown). Explain and Summary share one OpenRouter port (`m2-assistant`).
+10. **Player** ✅: `apps/player`, a web page for local files. A page and not an
+   extension page, because Yomitan can't scan those. It imports the sidebar
+   from `apps/extension/src/lib` and gives it a stand-in `browser` global
+   (`src/bridge.ts`, like the lab's), which relays Anki, settings and OpenRouter calls
+   to `player.content.ts` over postMessage (allowlisted messages and origins).
+   Embedded subtitles: own Matroska/MP4 readers in `packages/subtitles`. Lines
+   are spread through the whole MKV, but muxers list them in the Cues index, so
+   reading them takes milliseconds; without an index the whole file is scanned
+   (3.4 GB in about 3 s from SSD), filling the sidebar as it goes.
+   Playback: `<video>` directly when it can play the wanted audio track.
+   Otherwise Mediabunny copies the video into fragmented MP4 for Media Source
+   Extensions with the chosen audio, converting AC-3/DTS/TrueHD to Opus.
+   Mining cuts audio and frame from the file, without a replay; replaying
+   (as on YouTube) is the fallback.
 
 ## Known risks
 

@@ -146,7 +146,8 @@ function parseInteger(value: string | undefined): number | undefined {
   return Number.isSafeInteger(parsed) ? parsed : undefined;
 }
 
-function cleanCueText(text: string): string {
+/** Strips markup, furigana and entities. Shared with SubRip, which uses the same tags. */
+export function cleanCueText(text: string): string {
   return decodeEntities(text.replace(RT_RE, '').replace(TAG_RE, ''))
     .replace(DIRECTIONAL_MARK_RE, '')
     .split('\n')

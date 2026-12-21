@@ -20,6 +20,7 @@ const SITE_LABELS: Record<VideoInfo['site'], string> = {
   netflix: 'Netflix',
   youglish: 'YouGlish (YouTube clips found by searching for a word)',
   '4989': '4989 American Life (YouTube channel; the transcript is the official script)',
+  local: 'Local video file (the title is its file name)',
 };
 
 const LANGUAGE_NAMES: Record<string, string> = {

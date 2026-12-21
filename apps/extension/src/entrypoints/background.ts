@@ -37,6 +37,7 @@ import {
   type AssistantResult,
 } from '../lib/messages';
 import { OpenRouterError, streamChat } from '../lib/openrouter';
+import { PLAYER_ORIGINS } from '../lib/player-bridge';
 import { getSettings, resolveModel } from '../lib/settings';
 import type { M2Settings } from '../lib/settings';
 import { buildSummaryMessages } from '../lib/summary';
@@ -144,6 +145,7 @@ const ALLOWED_YOUGLISH_ORIGINS = new Set([
 const ALLOWED_CONTENT_ORIGINS = new Set([
   ...ALLOWED_4989_ORIGINS,
   ...ALLOWED_YOUGLISH_ORIGINS,
+  ...PLAYER_ORIGINS,
   'https://www.youtube.com',
   'https://m.youtube.com',
   'https://www.netflix.com',
@@ -499,8 +501,9 @@ async function handleMine(msg: MineRequestMessage): Promise<MineResponse> {
   try {
     const settings = await getSettings();
     const sentenceHtml = msg.lines.map(escapeHtml).join('<br>');
+    const title = escapeHtml(msg.video.title || msg.video.id);
     const originHtml =
-      `<a href="${escapeHtml(msg.video.url)}">${escapeHtml(msg.video.title || msg.video.id)}</a>` +
+      (msg.video.url ? `<a href="${escapeHtml(msg.video.url)}">${title}</a>` : title) +
       (msg.video.author ? ` — ${escapeHtml(msg.video.author)}` : '');
     const filenameHint = `${msg.video.id}_${msg.video.startSec}`;
     const media = {

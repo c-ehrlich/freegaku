@@ -5,24 +5,27 @@ export async function webmOpusToMp3(webm: Blob, opts?: { kbps?: number }): Promi
 
   try {
     const arrayBuffer = await webm.arrayBuffer();
-    const audioBuffer = await audioContext.decodeAudioData(arrayBuffer);
-    const mono = downmixToMono(audioBuffer);
-    const samples = floatToInt16(mono);
-    const encoder = new Mp3Encoder(1, audioBuffer.sampleRate, opts?.kbps ?? 128);
-    const chunks: Array<Uint8Array<ArrayBuffer>> = [];
-
-    for (let offset = 0; offset < samples.length; offset += 1152) {
-      const encoded = encoder.encodeBuffer(samples.subarray(offset, offset + 1152));
-      if (encoded.length > 0) chunks.push(new Uint8Array(encoded));
-    }
-
-    const flushed = encoder.flush();
-    if (flushed.length > 0) chunks.push(new Uint8Array(flushed));
-
-    return new Blob(chunks, { type: 'audio/mpeg' });
+    return audioBufferToMp3(await audioContext.decodeAudioData(arrayBuffer), opts);
   } finally {
     await audioContext.close();
   }
+}
+
+export function audioBufferToMp3(audioBuffer: AudioBuffer, opts?: { kbps?: number }): Blob {
+  const mono = downmixToMono(audioBuffer);
+  const samples = floatToInt16(mono);
+  const encoder = new Mp3Encoder(1, audioBuffer.sampleRate, opts?.kbps ?? 128);
+  const chunks: Array<Uint8Array<ArrayBuffer>> = [];
+
+  for (let offset = 0; offset < samples.length; offset += 1152) {
+    const encoded = encoder.encodeBuffer(samples.subarray(offset, offset + 1152));
+    if (encoded.length > 0) chunks.push(new Uint8Array(encoded));
+  }
+
+  const flushed = encoder.flush();
+  if (flushed.length > 0) chunks.push(new Uint8Array(flushed));
+
+  return new Blob(chunks, { type: 'audio/mpeg' });
 }
 
 function downmixToMono(audioBuffer: AudioBuffer): Float32Array {
