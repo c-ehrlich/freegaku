@@ -21,10 +21,22 @@
         </p>
         <button type="button" class="m2-btn m2-primary" id="choose">Choose files</button>
         <p class="fine">Files are opened in this browser and never uploaded.</p>
-        <p class="fine" id="disconnected" hidden>
-          The Freegaku extension isn’t connected to this page. You can watch and
-          search, but making cards and Explain need it.
-        </p>
+        <div id="disconnected" hidden>
+          <h2>Want Anki cards too?</h2>
+          <p>
+            You can watch and search without installing anything. Making cards,
+            Explain and Summary need the Freegaku extension, for Chrome and
+            other Chromium browsers.
+          </p>
+          <a
+            class="m2-btn m2-outline"
+            href="https://github.com/c-ehrlich/freegaku/tree/main/apps/extension#readme"
+            target="_blank"
+            rel="noopener"
+            >Install the extension</a
+          >
+          <p class="fine">Already have it? Update it, then reload this page.</p>
+        </div>
         <p class="fine">
           <a href="https://github.com/c-ehrlich/freegaku">Source code</a>. Loose
           search uses <a href="https://www.edrdg.org/">JMdict</a>, property of the

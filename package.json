@@ -8,6 +8,11 @@
     "test": "turbo run test",
     "typecheck": "turbo run typecheck"
   },
+  "pnpm": {
+    "neverBuiltDependencies": [
+      "sharp"
+    ]
+  },
   "devDependencies": {
     "turbo": "^2.5.0",
     "typescript": "^5.8.0"

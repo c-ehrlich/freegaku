@@ -17,7 +17,7 @@ import { promptFront } from '@migaku2/extension/lib/prompt';
 import type { Sidebar, SidebarMineRequest } from '@migaku2/extension/lib/sidebar';
 import { showToast } from '@migaku2/extension/lib/toast';
 import type { SubtitleCue } from '@migaku2/subtitles';
-import { extension, sendMessage } from './bridge';
+import { INSTALL_LINK, NOT_CONNECTED, extension, sendMessage } from './bridge';
 import { formatTime } from './controls';
 import { extractAudio, extractFrame } from './extract';
 import type { AudioTrack, MediaInfo } from './media';
@@ -50,7 +50,8 @@ export class Mining {
   ) {}
 
   start(request: SidebarMineRequest): void {
-    if (request.adjust) this.openEditor(request);
+    if (!extension.connected) showToast(NOT_CONNECTED, 'error', INSTALL_LINK);
+    else if (request.adjust) this.openEditor(request);
     else void this.mine(request);
   }
 
