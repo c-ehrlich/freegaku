@@ -5,8 +5,13 @@
 import type { AssistantPortClientMessage, AssistantPortServerMessage } from './messages';
 import type { M2Settings } from './settings';
 
-/** Pages allowed to use the bridge. A hosted player needs its origin here. */
-export const PLAYER_ORIGINS = ['http://localhost:4990', 'http://127.0.0.1:4990'];
+/** Where the player lives. Only these addresses, and anything below them, can
+ * use the bridge: the GitHub Pages origin is shared with other projects. */
+export const PLAYER_URLS = [
+  'https://c-ehrlich.github.io/freegaku/',
+  'http://localhost:4990/',
+  'http://127.0.0.1:4990/',
+];
 
 export const PLAYER_CHANNEL = 'freegaku-player' as const;
 /** Bump on incompatible changes: the page and the extension update separately. */

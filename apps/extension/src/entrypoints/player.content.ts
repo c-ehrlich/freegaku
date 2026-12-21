@@ -1,8 +1,8 @@
 import { ASSISTANT_PORT } from '../lib/messages';
 import type { AssistantPortServerMessage } from '../lib/messages';
 import {
-  PLAYER_ORIGINS,
   PLAYER_SETTINGS,
+  PLAYER_URLS,
   isPageMessage,
   postFromExtension,
 } from '../lib/player-bridge';
@@ -12,7 +12,7 @@ import type { M2Settings } from '../lib/settings';
 
 // Relays between the player page (apps/player) and the background.
 export default defineContentScript({
-  matches: PLAYER_ORIGINS.map((origin) => `${origin}/*`),
+  matches: PLAYER_URLS.map((url) => `${url}*`),
   runAt: 'document_idle',
   main() {
     const ports = new Map<string, Browser.runtime.Port>();

@@ -75,14 +75,18 @@ invocation; after it, the ＋ buttons work normally.
 `apps/player` is a web page that plays videos from your computer with the same
 sidebar: search, Explain, Summary and mining. Files are never uploaded.
 
+**https://c-ehrlich.github.io/freegaku/** is published from `main`. To run it yourself:
+
 ```sh
 pnpm --filter @migaku2/player start    # builds, then serves http://localhost:4990
 ```
 
 Drop in a video, or a video and its subtitle files together. Making cards and
-Explain go through the extension, so build and reload that too. The extension
-only answers `localhost:4990` and `127.0.0.1:4990`; to host the player elsewhere, add its origin
-to `PLAYER_ORIGINS` in `apps/extension/src/lib/player-bridge.ts`.
+Explain go through the extension, so build and reload that too. Anki settings and
+the OpenRouter key stay in the extension; the page can ask it to make a card or
+an explanation, but never sees the key. The extension answers only the
+addresses in `PLAYER_URLS` (`apps/extension/src/lib/player-bridge.ts`); add
+yours there to host the player elsewhere.
 
 - **Subtitles** inside MKV, WebM and MP4 files are found by themselves, Japanese
   first. `.ass`, `.ssa`, `.srt` and `.vtt` files work too, in UTF-8, UTF-16,
