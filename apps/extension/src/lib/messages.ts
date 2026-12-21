@@ -71,7 +71,7 @@ export interface MineRequestMessage {
     title: string;
     author: string;
     startSec: number;
-    /** Timestamped watch URL for the Origin field (site-specific). */
+    /** Timestamped watch URL for the Origin field (site-specific); '' = none. */
     url: string;
   };
 }
@@ -203,7 +203,7 @@ export interface TranscriptCue {
 
 /** What a site knows about the video playing, apart from its transcript. */
 export interface VideoInfo {
-  site: 'youtube' | 'netflix' | 'youglish' | '4989';
+  site: 'youtube' | 'netflix' | 'youglish' | '4989' | 'local';
   title: string;
   /** Ordered label/value pairs for the model (Channel, Series, Search term…). */
   details: Array<{ label: string; value: string }>;
@@ -481,7 +481,11 @@ function isAssistantRequest(
       (turn) =>
         isRecord(turn) && isBoundedString(turn.question, 4_000) && isBoundedString(turn.answer, 50_000),
     ) &&
-    (c.site === 'youtube' || c.site === 'netflix' || c.site === 'youglish' || c.site === '4989') &&
+    (c.site === 'youtube' ||
+      c.site === 'netflix' ||
+      c.site === 'youglish' ||
+      c.site === '4989' ||
+      c.site === 'local') &&
     isBoundedString(c.title, 1_000) &&
     Array.isArray(c.details) &&
     c.details.length <= 20 &&

@@ -70,6 +70,38 @@ screenshot. The timing editor opens only after a text drag-selection.
 capture (how audio is recorded under DRM) requires that one explicit
 invocation; after it, the ＋ buttons work normally.
 
+## Player for video files
+
+`apps/player` is a web page that plays videos from your computer with the same
+sidebar: search, Explain, Summary and mining. Files are never uploaded.
+
+```sh
+pnpm --filter @migaku2/player start    # builds, then serves http://localhost:4990
+```
+
+Drop in a video, or a video and its subtitle files together. Making cards and
+Explain go through the extension, so build and reload that too. The extension
+only answers `localhost:4990` and `127.0.0.1:4990`; to host the player elsewhere, add its origin
+to `PLAYER_ORIGINS` in `apps/extension/src/lib/player-bridge.ts`.
+
+- **Subtitles** inside MKV, WebM and MP4 files are found by themselves, Japanese
+  first. `.ass`, `.ssa`, `.srt` and `.vtt` files work too, in UTF-8, UTF-16,
+  Shift JIS or EUC-JP. The stopwatch button shifts subtitles that are out of step.
+  Image subtitles (PGS from Blu-rays, VobSub from DVDs) can't be read.
+- **Video:** what Chrome can decode (H.264, VP9, AV1, and HEVC where the graphics
+  card supports it) in MP4, MKV, WebM or TS. Not AVI.
+- **Audio:** all tracks can be chosen, including AC-3, E-AC-3, DTS and TrueHD.
+
+| Key | Action |
+|---|---|
+| `Space` | Play or pause |
+| `←` / `→` | Back or forward 5 seconds |
+| `Shift+←` / `Shift+→` | Previous or next line |
+| `R` | Replay the current line |
+| `↑` / `↓`, `M` | Volume, mute |
+| `F`, `O` | Full screen, open files |
+| `Alt+T` / `Alt+S` / `Alt+M` | Sidebar, overlay, mine the current line |
+
 ## Development
 
 ```sh
@@ -120,8 +152,9 @@ Scenes are listed at the top of `lab/main.ts` and `lab/shoot.ts`.
 
 ```
 apps/extension/      WXT MV3 extension (content scripts, background, options UI)
+apps/player/         Web player for video files (Vite), sharing the extension's sidebar
 apps/extension/lab/  UI lab: mocked scenes + Playwright screenshots
-packages/subtitles/  Pure-TS subtitle parsers (YouTube srv3, Netflix WebVTT) + exact search
+packages/subtitles/  Pure-TS subtitle parsers (srv3, WebVTT, SRT, ASS, tracks inside MKV/MP4) + exact search
 packages/japanese/   Loose search: word list, conjugation, matching
 docs/netflix.md      How the Netflix integration works + fragility notes
 SPEC.md              Full product/architecture spec

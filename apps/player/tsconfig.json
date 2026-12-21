@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+    "types": ["vite/client"],
+    "noEmit": true,
+    "allowImportingTsExtensions": true
+  },
+  // The shared sidebar uses the extension's `browser` global (see src/bridge.ts).
+  "include": ["src", "test", "vite.config.ts", "../extension/.wxt/wxt.d.ts"]
+}

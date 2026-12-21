@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" dark>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Freegaku Player</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%233ea6ff'/%3E%3Cpath d='M9 7v10l8-5z' fill='%230f0f0f'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body class="m2-theme">
+    <main id="stage">
+      <video id="video" playsinline></video>
+      <section id="empty">
+        <h1>Drop a video here</h1>
+        <p>
+          Subtitles inside the file are picked up automatically. You can drop
+          .ass, .ssa, .srt or .vtt files too, now or while watching.
+        </p>
+        <button type="button" class="m2-btn m2-primary" id="choose">Choose files</button>
+        <p class="fine">Files are opened in this browser and never uploaded.</p>
+        <p class="fine" id="disconnected" hidden>
+          The Freegaku extension isn’t connected to this page. You can watch and
+          search, but making cards and Explain need it.
+        </p>
+      </section>
+      <div id="notice" role="alert" hidden></div>
+    </main>
+    <aside id="side" hidden></aside>
+    <input type="file" id="files" multiple hidden />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
