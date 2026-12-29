@@ -293,11 +293,7 @@ export default defineContentScript({
 
     function openCaptureEditor(request: SidebarMineRequest): void {
       if (!video || previewSession) return;
-      const span = cues.slice(request.from, request.to + 1);
-      const timing = captureTimingForSelection(
-        span,
-        { startOffset: request.startOffset, endOffset: request.endOffset },
-      );
+      const timing = captureTimingForSelection(cues, request, video.duration * 1000);
       if (!timing) return;
 
       const editorVideo = video;
@@ -312,7 +308,6 @@ export default defineContentScript({
       overlay.setEnabled(false);
       sidebar.showCaptureEditor({
         ...timing,
-        selectedLineCount: span.length,
         onFrameChange: (timeMs) => session.showFrame(timeMs),
         onPreviewAudio: (draft) =>
           session.playRange(draft.startMs, draft.endMs, draft.imageMs),

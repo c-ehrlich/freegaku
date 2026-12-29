@@ -8,6 +8,7 @@
 // Sets <html data-ready> once the scene is settled, for lab/shoot.ts.
 import './mock-browser';
 import type { SubtitleCue } from '@migaku2/subtitles';
+import { captureTimingForSelection } from '../src/lib/capture-timing';
 import { Overlay } from '../src/lib/overlay';
 import { promptFront } from '../src/lib/prompt';
 import { Sidebar } from '../src/lib/sidebar';
@@ -139,16 +140,9 @@ async function main(): Promise<void> {
 }
 
 function openCapture(sidebar: Sidebar, from: number, to: number): void {
-  const start = CUES[from]!.start;
-  const end = CUES[to]!.end;
+  const timing = captureTimingForSelection(CUES, { from, to }, Infinity)!;
   sidebar.showCaptureEditor({
-    startMs: start - 500,
-    endMs: end + 500,
-    imageMs: (start + end) / 2,
-    windowStartMs: start - 3000,
-    windowEndMs: end + 3000,
-    cueRanges: CUES.slice(from, to + 1).map((c) => ({ startMs: c.start, endMs: c.end })),
-    selectedLineCount: to - from + 1,
+    ...timing,
     onFrameChange: () => {},
     onPreviewAudio: async () => {},
     onConfirm: async () => true,

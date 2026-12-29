@@ -1,3 +1,4 @@
+import type { CaptureTiming, TimeRange } from './capture-timing';
 import { showToast } from './toast';
 import { icon, setButtonContent } from './ui/icons';
 
@@ -7,11 +8,7 @@ export interface CaptureDraft {
   imageMs: number;
 }
 
-export interface CaptureEditorOptions extends CaptureDraft {
-  windowStartMs: number;
-  windowEndMs: number;
-  cueRanges: Array<{ startMs: number; endMs: number }>;
-  selectedLineCount: number;
+export interface CaptureEditorOptions extends CaptureTiming {
   onFrameChange: (timeMs: number) => void;
   onPreviewAudio: (draft: CaptureDraft) => Promise<void>;
   /** Return false to keep the editor open (for example, a cancelled prompt). */
@@ -153,6 +150,12 @@ const CSS = `
 #m2-sidebar .m2-editor-cue:nth-child(even) {
   background: var(--m2-editor-cue-alt);
 }
+#m2-sidebar .m2-editor-cue.m2-neighbor {
+  border-color: var(--m2-editor-track);
+  background: transparent;
+  color: var(--m2-muted-fg);
+  font-weight: 500;
+}
 #m2-sidebar .m2-editor-cue::after {
   content: "";
   position: absolute;
@@ -160,6 +163,9 @@ const CSS = `
   top: 14px;
   height: 12px;
   border-left: 1px solid var(--m2-editor-cue-edge);
+}
+#m2-sidebar .m2-editor-cue.m2-neighbor::after {
+  border-color: var(--m2-editor-track);
 }
 #m2-sidebar .m2-editor-cue:last-child::before {
   content: "";
@@ -401,7 +407,7 @@ export class CaptureEditor {
     this.toInput.value = String(Math.round(options.endMs));
     this.frameInput.value = String(Math.round(options.imageMs));
     this.lineLabel.textContent =
-      options.selectedLineCount === 1 ? '1 selected line' : `${options.selectedLineCount} selected lines`;
+      options.cueRanges.length === 1 ? '1 selected line' : `${options.cueRanges.length} selected lines`;
     this.copyButtons.audio.style.display = options.onCopyAudio ? '' : 'none';
     this.copyButtons.image.style.display = options.onCopyImage ? '' : 'none';
     this.renderCueRanges(options);
@@ -482,17 +488,23 @@ export class CaptureEditor {
 
   private renderCueRanges(options: CaptureEditorOptions): void {
     const width = Math.max(1, options.windowEndMs - options.windowStartMs);
+    const cueElement = (range: TimeRange, text: string): HTMLElement => {
+      const cue = element('span', 'm2-editor-cue', text);
+      const left = clamp((range.startMs - options.windowStartMs) / width, 0, 1);
+      const right = clamp((range.endMs - options.windowStartMs) / width, 0, 1);
+      cue.style.left = `${left * 100}%`;
+      cue.style.width = `${Math.max(0, right - left) * 100}%`;
+      return cue;
+    };
+    // Selected lines go last: the last child also marks where the selection ends.
     this.cuesEl.replaceChildren(
-      ...options.cueRanges.map((range, index) => {
-        const cue = element('span', 'm2-editor-cue');
-        const left = clamp((range.startMs - options.windowStartMs) / width, 0, 1);
-        const right = clamp((range.endMs - options.windowStartMs) / width, 0, 1);
-        cue.style.left = `${left * 100}%`;
-        cue.style.width = `${Math.max(0, right - left) * 100}%`;
-        cue.textContent = String(index + 1);
-        cue.title = `Selected line ${index + 1}`;
+      ...options.neighborRanges.map((range) => {
+        const { position } = range;
+        const cue = cueElement(range, position < 0 ? `−${-position}` : `+${position}`);
+        cue.classList.add('m2-neighbor');
         return cue;
       }),
+      ...options.cueRanges.map((range, index) => cueElement(range, String(index + 1))),
     );
   }
 

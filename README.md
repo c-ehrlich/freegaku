@@ -22,7 +22,7 @@ Chrome, connect it to Anki.
 | Search the subtitles | magnifier button in the sidebar; `Enter` / `Shift+Enter` for next / previous, `Esc` to close. Finds words split across lines. On Japanese subtitles, **Loose** also finds other forms of the word: kana or kanji, any conjugation (`かう` finds 買いました). Jumping only scrolls; click a line to play from it |
 | Mine a line | mine the word with Yomitan (hover text in the sidebar), then click the line's **＋** |
 | Mine current line | `Alt+M` (rebindable at `chrome://extensions/shortcuts`) |
-| Precisely mine selected text | drag-select within one line or across lines → **Adjust & add** → trim audio and choose the screenshot frame |
+| Precisely mine selected text | drag-select within one line or across lines → **Adjust & add** → set the audio range, which can reach 5–10 seconds into the lines before and after, and choose the screenshot frame. The card's sentence stays the selected lines |
 | Quick standalone card | `Alt`+click a **＋** |
 
 The row **＋** remains a one-step add using the configured padding and midpoint
