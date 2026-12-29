@@ -1,8 +1,29 @@
 import type { SubtitleCue, WordTiming } from '@migaku2/subtitles';
 
-export interface SelectionOffsets {
+/** How far past the selection the handles can go: whole neighbouring lines
+ * until there is at least the minimum, but never beyond the maximum. */
+const MIN_REACH_MS = 5_000;
+const MAX_REACH_MS = 10_000;
+/** Playing right up to the end of a video can make the site start the next one. */
+const VIDEO_END_MARGIN_MS = 250;
+
+/** Selected cues by inclusive index, with character offsets into the outer two. */
+export interface CueSelection {
+  from: number;
+  to: number;
   startOffset?: number;
   endOffset?: number;
+}
+
+export interface TimeRange {
+  startMs: number;
+  endMs: number;
+}
+
+/** An unselected line next to the selection: -1 is the line before it, 1 the
+ * line after, -2 the one before that, and so on. */
+export interface NeighborRange extends TimeRange {
+  position: number;
 }
 
 export interface CaptureTiming {
@@ -11,28 +32,45 @@ export interface CaptureTiming {
   startMs: number;
   endMs: number;
   imageMs: number;
-  cueRanges: Array<{ startMs: number; endMs: number }>;
+  cueRanges: TimeRange[];
+  neighborRanges: NeighborRange[];
 }
 
-/** Build the local editor window and smart initial handles for touched cues. */
+/**
+ * Build the local editor window and smart initial handles for touched cues.
+ * The handles start on the selection; the window reaches into the neighbouring
+ * lines because subtitles are often slightly out of sync with the audio.
+ */
 export function captureTimingForSelection(
   cues: SubtitleCue[],
-  offsets: SelectionOffsets,
+  selection: CueSelection,
+  /** NaN or Infinity when unknown, as in HTMLMediaElement.duration. */
+  videoDurationMs: number,
 ): CaptureTiming | null {
-  const first = cues[0];
-  const last = cues.at(-1);
+  const selected = cues.slice(selection.from, selection.to + 1);
+  const first = selected[0];
+  const last = selected.at(-1);
   if (!first || !last) return null;
 
-  const windowStartMs = first.start;
-  const windowEndMs = last.end;
-  let startMs = selectionBoundary(first, offsets.startOffset, 'start');
-  let endMs = selectionBoundary(last, offsets.endOffset, 'end');
+  let startMs = selectionBoundary(first, selection.startOffset, 'start');
+  let endMs = selectionBoundary(last, selection.endOffset, 'end');
   if (endMs - startMs < 250) {
     const midpoint = startMs + (endMs - startMs) / 2;
-    startMs = Math.max(windowStartMs, midpoint - 125);
-    endMs = Math.min(windowEndMs, startMs + 250);
-    startMs = Math.max(windowStartMs, endMs - 250);
+    startMs = Math.max(first.start, midpoint - 125);
+    endMs = Math.min(last.end, startMs + 250);
+    startMs = Math.max(first.start, endMs - 250);
   }
+
+  const before = cues.slice(0, selection.from).reverse();
+  const after = cues.slice(selection.to + 1);
+  const windowStartMs = Math.max(0, first.start - reach(before, (cue) => first.start - cue.start));
+  const videoEndMs = Number.isFinite(videoDurationMs)
+    ? videoDurationMs - VIDEO_END_MARGIN_MS
+    : Infinity;
+  const windowEndMs = Math.max(
+    last.end,
+    Math.min(videoEndMs, last.end + reach(after, (cue) => cue.end - last.end)),
+  );
 
   return {
     windowStartMs,
@@ -40,8 +78,38 @@ export function captureTimingForSelection(
     startMs,
     endMs,
     imageMs: startMs + (endMs - startMs) / 2,
-    cueRanges: cues.map((cue) => ({ startMs: cue.start, endMs: cue.end })),
+    cueRanges: selected.map((cue) => ({ startMs: cue.start, endMs: cue.end })),
+    neighborRanges: [
+      ...neighborsWithin(before, windowStartMs, first.start, -1).reverse(),
+      ...neighborsWithin(after, last.end, windowEndMs, 1),
+    ],
   };
+}
+
+/** `cues` run outwards from the selection; `distance` is to a cue's far edge. */
+function reach(cues: SubtitleCue[], distance: (cue: SubtitleCue) => number): number {
+  for (const cue of cues) {
+    const ms = distance(cue);
+    if (ms >= MIN_REACH_MS) return Math.min(ms, MAX_REACH_MS);
+  }
+  return MIN_REACH_MS;
+}
+
+/** The parts of the outward-running `cues` that fall inside the given range. */
+function neighborsWithin(
+  cues: SubtitleCue[],
+  fromMs: number,
+  toMs: number,
+  direction: -1 | 1,
+): NeighborRange[] {
+  const ranges: NeighborRange[] = [];
+  for (const [index, cue] of cues.entries()) {
+    if (direction === 1 ? cue.start >= toMs : cue.end <= fromMs) break;
+    const startMs = Math.max(fromMs, cue.start);
+    const endMs = Math.min(toMs, cue.end);
+    if (endMs > startMs) ranges.push({ startMs, endMs, position: (index + 1) * direction });
+  }
+  return ranges;
 }
 
 function selectionBoundary(

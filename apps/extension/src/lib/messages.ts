@@ -331,6 +331,8 @@ export type M2EmbedRequest =
 
 export interface M2EmbedState {
   currentTimeMs: number;
+  /** null while the length is unknown. */
+  durationMs: number | null;
   paused: boolean;
   videoId: string | null;
 }

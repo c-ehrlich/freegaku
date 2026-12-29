@@ -160,18 +160,15 @@ export default defineContentScript({
     async function openCaptureEditor(request: SidebarMineRequest): Promise<void> {
       const result = currentResult;
       if (!result || previewSession) return;
-      const span = cues.slice(request.from, request.to + 1);
-      const timing = captureTimingForSelection(
-        span,
-        { startOffset: request.startOffset, endOffset: request.endOffset },
-      );
-      if (!timing) return;
+      const requestCues = cues; // may be replaced while awaiting the player
       try {
         const state = await getEmbedState();
         if (state.videoId !== result.videoId) {
           showToast('The YouGlish clip is still loading. Try again in a moment.', 'error');
           return;
         }
+        const timing = captureTimingForSelection(requestCues, request, state.durationMs ?? Infinity);
+        if (!timing) return;
         const session = new EmbedPlaybackPreviewSession(
           state,
           getEmbedState,
@@ -180,7 +177,6 @@ export default defineContentScript({
         previewSession = session;
         sidebar.showCaptureEditor({
           ...timing,
-          selectedLineCount: span.length,
           onFrameChange: (timeMs) => session.showFrame(timeMs),
           onPreviewAudio: (draft) => session.playRange(draft.startMs, draft.endMs, draft.imageMs),
           onConfirm: async (draft) => {

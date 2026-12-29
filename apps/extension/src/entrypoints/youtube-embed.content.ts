@@ -214,6 +214,7 @@ async function capture(
 function videoState(video: HTMLVideoElement, videoId: string | null): M2EmbedState {
   return {
     currentTimeMs: video.currentTime * 1000,
+    durationMs: Number.isFinite(video.duration) ? video.duration * 1000 : null,
     paused: video.paused,
     videoId,
   };

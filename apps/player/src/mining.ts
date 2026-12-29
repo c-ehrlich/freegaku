@@ -58,10 +58,9 @@ export class Mining {
   private openEditor(request: SidebarMineRequest): void {
     const now = this.now();
     if (!now || this.preview) return;
-    const span = now.cues.slice(request.from, request.to + 1);
-    const timing = captureTimingForSelection(span, request);
-    if (!timing) return;
     const { video } = this;
+    const timing = captureTimingForSelection(now.cues, request, video.duration * 1000);
+    if (!timing) return;
     const session = new PlaybackPreviewSession({
       video,
       pause: () => video.pause(),
@@ -77,7 +76,6 @@ export class Mining {
     };
     this.sidebar.showCaptureEditor({
       ...timing,
-      selectedLineCount: span.length,
       onFrameChange: (ms) => session.showFrame(ms),
       onPreviewAudio: (draft) => session.playRange(draft.startMs, draft.endMs, draft.imageMs),
       onConfirm: async (draft) => {
